@@ -49,6 +49,10 @@ commit. Voseo ("tocá", "elegí"). El dueño del proyecto es Enzo, encargado de 
   escuchas se ponen una sola vez (el router va en una ref): si se vuelven a poner al dibujar,
   el gesto se corta a la mitad. `globals.css` le saca al navegador su propio "tirar para
   recargar" (`overscroll-behavior-y: none`).
+- **Grupos de WhatsApp** (Enzo, 02/12: que los nuevos se unan directo): `GrupoWhatsapp`, con los
+  links en `GRUPOS_WHATSAPP`. "Pergamino del Mar" para todo el personal y el de mozos solo para el
+  puesto Mozos. En Inicio, arriba, hasta que toca "Unirme al grupo" o "Ya estoy unido" (queda en
+  el teléfono, `localStorage`, sin SQL); en Perfil, siempre. Si cambia un link, se cambia ahí.
 - `BarraProgreso` (en el layout raíz) arranca al tocar un link interno.
 - `experimental.staleTimes` (30 s): volver a una sección reciente es instantáneo.
 - Las páginas piden sus datos con `Promise.all`, no de a uno: Inicio hacía ~10 en fila.

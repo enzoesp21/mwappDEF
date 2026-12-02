@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import InstallPrompt from '@/components/InstallPrompt'
+import GrupoWhatsapp from '@/components/GrupoWhatsapp'
 import FaltasGraves from '@/components/FaltasGraves'
 import { Utensils, ChevronRight, BookOpen, Banknote, TrendingUp, CalendarHeart, Printer } from 'lucide-react'
 import TarjetaCharla from '@/components/capacitacion/TarjetaCharla'
@@ -206,6 +207,10 @@ export default async function DashboardPage() {
       {capacitacionesPendientes.map((c) => (
         <TarjetaCharla key={c.id} c={c} />
       ))}
+
+      {/* Los grupos de WhatsApp (Enzo, 02/12): hasta que se une o toca "Ya estoy unido". */}
+      <GrupoWhatsapp grupo="personal" enInicio />
+      {profile.puesto === 'Mozos' && <GrupoWhatsapp grupo="mozos" enInicio />}
 
       <InstallPrompt dismissible />
 

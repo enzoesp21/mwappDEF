@@ -8,6 +8,7 @@ import { formatDate } from '@/lib/utils'
 import type { Profile } from '@/lib/types'
 import AvatarUploader from '@/components/AvatarUploader'
 import InstallPrompt from '@/components/InstallPrompt'
+import GrupoWhatsapp from '@/components/GrupoWhatsapp'
 import CambiarClave from '@/components/CambiarClave'
 import MisCapacitaciones from '@/components/capacitacion/MisCapacitaciones'
 import type { Capacitacion } from '@/lib/capacitaciones'
@@ -112,6 +113,9 @@ export default function ProfilePage() {
       <MisCapacitaciones capacitaciones={capacitaciones} error={errorCapacitaciones} />
 
       <CambiarClave />
+
+      <GrupoWhatsapp grupo="personal" />
+      {profile.puesto === 'Mozos' && <GrupoWhatsapp grupo="mozos" />}
 
       <InstallPrompt />
 
