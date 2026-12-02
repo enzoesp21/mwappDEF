@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import {
   cantidadDias,
+  primerDia,
   etiquetaSemana,
   fechasDeLaSemana,
   ahoraEnArgentina,
@@ -53,17 +54,20 @@ export default async function EditarHorarioPage({ params }: Props) {
   // Si alguien tocó la base a mano y dejó algo raro, se arranca vacío en lugar
   // de romper la pantalla.
   const datos = validarDatos(semana.data) ? semana.data : semanaVacia()
-  const etiqueta = etiquetaSemana(lunes, cantidadDias(datos))
+  const etiqueta = etiquetaSemana(lunes, cantidadDias(datos), primerDia(datos))
 
   // Los pedidos de cambio del personal para estos días (con los días extra,
   // también los del lunes siguiente).
   const dias = new Set(fechasDeLaSemana(lunes, cantidadDias(datos)))
-  const [pedidosRes, nombresPorUsuario, eventosRes] = await Promise.all([
+  const [pedidosRes, nombresPorUsuario, eventosRes, { data: anterior }] = await Promise.all([
     traerPedidosConNombre(supabase, { semanas: [lunes, sumarDias(lunes, 7)] }),
     nombresDeHorarioPorUsuario(supabase),
     // Las mesas personalizadas y eventos privados de estos días (Enzo, 12/11).
     traerEventos(supabase, lunes, sumarDias(lunes, cantidadDias(datos) - 1)),
+    // Si la semana anterior trae días extra (el lunes y el martes de esta), se pueden sacar de acá.
+    supabase.from('schedule_weeks').select('data').eq('week_start', sumarDias(lunes, -7)).maybeSingle(),
   ])
+  const extraAnterior = anterior && validarDatos(anterior.data) ? cantidadDias(anterior.data) - 7 : 0
   const pedidos = pedidosRes.pedidos.filter((p) => p.fechas.some((f) => dias.has(f)))
   const { marcas, sinFila } = marcasDelEditor(datos, lunes, pedidos, pedidosRes.usuarios, nombresPorUsuario)
   const errorPedidos = pedidosRes.error
@@ -98,6 +102,7 @@ export default async function EditarHorarioPage({ params }: Props) {
         datosIniciales={datos}
         versionInicial={semana.updated_at as string}
         clima={clima}
+        extraAnterior={extraAnterior}
         hoy={ahoraEnArgentina()}
         pedidos={pedidos}
         marcas={marcas}

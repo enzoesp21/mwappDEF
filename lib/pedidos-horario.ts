@@ -18,6 +18,7 @@
 import {
   buscarPersona,
   cantidadDias,
+  primerDia,
   etiquetaSemana,
   lunesDe,
   normalizarNombre,
@@ -221,6 +222,7 @@ export function marcasDelEditor(
   const marcas: Record<string, Record<number, MarcaPedido>> = {}
   const sinFila: string[] = []
   const totalDias = cantidadDias(datos)
+  const desde = primerDia(datos)
   for (const p of pedidos) {
     const filas = buscarPersona(datos, p.nombre, usuarios, nombresPorUsuario[p.userId] ?? [])
     if (filas.length === 0) sinFila.push(p.id)
@@ -228,7 +230,7 @@ export function marcasDelEditor(
     const claves = Array.from(new Set(filas.map((f) => normalizarNombre(f.persona.nombre))))
     for (const fecha of p.fechas) {
       const dia = Math.round((Date.parse(fecha) - Date.parse(lunes)) / 86_400_000)
-      if (dia < 0 || dia >= totalDias) continue
+      if (dia < 0 || dia >= totalDias || dia < desde) continue
       const marca: MarcaPedido = {
         estado: p.estado,
         aviso: `${p.nombre}: ${textoPedido(p).toLowerCase()} (${p.estado === 'aprobado' ? 'aprobado' : 'sin responder'}) · ${p.motivo}`,

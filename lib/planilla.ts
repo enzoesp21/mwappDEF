@@ -8,7 +8,7 @@
 // es 1520 (25:20): así las cuentas no se rompen al pasar la medianoche.
 
 import {
-  cantidadDias,
+  diaEnLaSemana,
   diasConNoche,
   horarioDelTurno,
   lunesDe,
@@ -242,7 +242,8 @@ export function horarioDelDia(semanas: SemanaPublicada[], nombres: string[], fec
 
   for (const semana of candidatas) {
     const indice = Math.round((Date.parse(fecha) - Date.parse(semana.week_start)) / 86_400_000)
-    if (indice < 0 || indice >= cantidadDias(semana.data)) continue
+    // Un lunes sacado de esta semana (ya estaba en la anterior) se busca allá.
+    if (!diaEnLaSemana(semana.data, indice)) continue
     const celdas = semana.data.sectores
       .flatMap((s) => s.personas)
       .filter((p) => claves.has(normalizarNombre(p.nombre ?? '')))

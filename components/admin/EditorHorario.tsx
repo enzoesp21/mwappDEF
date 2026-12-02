@@ -25,6 +25,9 @@ import {
   MAX_DIAS_EXTRA,
   agregarDiaExtra,
   cantidadDias,
+  devolverDiaDelPrincipio,
+  primerDia,
+  quitarDiaDelPrincipio,
   nombreDia,
   nombreDiaCorto,
   normalizarNombre,
@@ -74,6 +77,12 @@ interface Props {
   /** Las mesas personalizadas y los eventos privados de estos días (se cargan en Eventos). */
   eventos: Evento[]
   errorEventos: string | null
+  /**
+   * Cuántos días extra tiene la semana anterior (0, 1 o 2): esos días (el lunes
+   * y el martes de esta, por un finde largo) ya están armados allá y se pueden
+   * sacar de acá.
+   */
+  extraAnterior: number
 }
 
 type EstadoGuardado =
@@ -102,6 +111,7 @@ export default function EditorHorario({
   errorPedidos,
   eventos,
   errorEventos,
+  extraAnterior,
 }: Props) {
   const router = useRouter()
   const pedidosSinResponder = pedidos.filter((p) => p.estado === 'pendiente').length
@@ -251,9 +261,12 @@ export default function EditorHorario({
     [conPersona]
   )
 
+  // Toda la semana, sin tocar los días sacados del principio (siguen guardados como estaban).
   const rellenarFila = useCallback(
-    (si: number, pi: number, valor: string) =>
-      conPersona(si, pi, (p) => ({ ...p, dias: Array(p.dias.length).fill(valor) })),
+    (si: number, pi: number, valor: string) => {
+      const desde = primerDia(datosRef.current)
+      conPersona(si, pi, (p) => ({ ...p, dias: p.dias.map((c, d) => (d < desde ? c : valor)) }))
+    },
     [conPersona]
   )
 
@@ -312,6 +325,19 @@ export default function EditorHorario({
     aplicar(quitarDiaExtra)
   }
 
+  /**
+   * Saca el lunes (y después el martes) porque ya se armó en la semana
+   * anterior como día extra (Facu, 02/12). Lo escrito acá queda guardado sin
+   * mostrarse: si se lo vuelve a poner, aparece como estaba.
+   */
+  function sacarDelPrincipio() {
+    aplicar(quitarDiaDelPrincipio)
+  }
+
+  function volverAPonerDelPrincipio() {
+    aplicar(devolverDiaDelPrincipio)
+  }
+
   function renombrarSector(si: number, nombre: string) {
     conSector(si, (s) => ({ ...s, nombre }))
   }
@@ -364,6 +390,8 @@ export default function EditorHorario({
   // se memoriza por ellos: si no, cada tecla redibujaría todas las filas.
   const totalDias = cantidadDias(datos)
   const diasExtra = totalDias - 7
+  // Los primeros días que ya se armaron en la semana anterior (finde largo) no se muestran.
+  const desde = primerDia(datos)
   const claveFeriados = (datos.feriados ?? []).join(',')
   const findes = useMemo(() => {
     const feriados = claveFeriados ? claveFeriados.split(',').map(Number) : []
@@ -381,12 +409,15 @@ export default function EditorHorario({
       }),
     [claveNoches, diasExtra]
   )
-  const indicesDias = useMemo(() => Array.from({ length: totalDias }, (_, i) => i), [totalDias])
+  const indicesDias = useMemo(
+    () => Array.from({ length: totalDias - desde }, (_, j) => desde + j),
+    [totalDias, desde]
+  )
   // La marquita de cada día de la tabla: si ese día hay mesas personalizadas o un evento privado.
   const marcasEventos = useMemo(() => {
     const porDia = eventosPorDia(eventos)
-    return indicesDias.map((i) => marcaDelDia(porDia.get(sumarDias(lunes, i)) ?? []))
-  }, [eventos, indicesDias, lunes])
+    return Array.from({ length: totalDias }, (_, i) => marcaDelDia(porDia.get(sumarDias(lunes, i)) ?? []))
+  }, [eventos, totalDias, lunes])
   const generales = useMemo(() => totalesGenerales(datos, noches), [datos, noches])
 
   function agregarSector() {
@@ -430,7 +461,7 @@ export default function EditorHorario({
       const { generarPDFHorario, nombreDelArchivo, cargarLogo } = await import('@/lib/horario-pdf')
       const logo = await cargarLogo()
       generarPDFHorario(datosRef.current, lunes, logo).save(
-        nombreDelArchivo(lunes, cantidadDias(datosRef.current))
+        nombreDelArchivo(lunes, cantidadDias(datosRef.current), primerDia(datosRef.current))
       )
     } catch (e) {
       alert('No se pudo armar el PDF: ' + (e instanceof Error ? e.message : String(e)))
@@ -451,6 +482,9 @@ export default function EditorHorario({
     siguiente?.focus()
     siguiente?.select()
   }, [])
+
+  /** "lunes 7": el nombre del día y su número, para los botones. */
+  const diaYNumero = (i: number) => nombreDia(i).toLowerCase() + ' ' + numeroDeDia(lunes, i)
 
   // Número de fila global, para poder navegar entre sectores con Enter.
   let filaGlobal = 0
@@ -555,9 +589,9 @@ export default function EditorHorario({
         </details>
       )}
 
-      <ClimaSemana lunes={lunes} totalDias={totalDias} clima={clima} />
+      <ClimaSemana lunes={lunes} totalDias={totalDias} desde={desde} clima={clima} />
 
-      <EventosSemana lunes={lunes} totalDias={totalDias} eventos={eventos} error={errorEventos} />
+      <EventosSemana lunes={lunes} totalDias={totalDias} desde={desde} eventos={eventos} error={errorEventos} />
 
       <div className="bg-brand-card border border-brand-border rounded-xl p-3">
         <p className="text-xs font-semibold text-brand-text mb-2">
@@ -620,6 +654,52 @@ export default function EditorHorario({
             )}
           </div>
         </div>
+
+        {(extraAnterior > 0 || desde > 0) && (
+          <div className="mt-3 pt-3 border-t border-brand-border/70">
+            {desde > extraAnterior ? (
+              <p className="flex items-start gap-1.5 text-xs font-semibold text-brand-error mb-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                Ojo: la semana anterior ya no trae {desde === 1 ? 'ese día' : 'esos días'} y acá no
+                {desde === 1 ? ' está' : ' están'}. Volvé a ponerlos para que no queden sin horario.
+              </p>
+            ) : null}
+            <p className="text-xs font-semibold text-brand-text">
+              {desde > 0
+                ? (desde === 1 ? 'El ' + diaYNumero(0) + ' ya está' : 'El ' + diaYNumero(0) + ' y el ' + diaYNumero(1) + ' ya están') +
+                  ' en la semana anterior'
+                : 'La semana anterior ya trae ' +
+                  (extraAnterior === 1 ? 'el ' + diaYNumero(0) : 'el ' + diaYNumero(0) + ' y el ' + diaYNumero(1))}
+            </p>
+            <p className="text-[11px] text-brand-muted mb-2">
+              {desde > 0
+                ? 'Se armó allá como día extra, así que acá no va: el personal lo ve en esa semana. Si hace falta, volvelo a poner.'
+                : 'Se armó allá como día extra. Sacalo de acá para no armarlo dos veces.'}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {desde < extraAnterior && (
+                <button
+                  type="button"
+                  onClick={sacarDelPrincipio}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-brand-accent text-brand-accent hover:bg-brand-accent/10 cursor-pointer min-h-[36px]"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Sacar el {diaYNumero(desde)} de esta semana
+                </button>
+              )}
+              {desde > 0 && (
+                <button
+                  type="button"
+                  onClick={volverAPonerDelPrincipio}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-brand-border text-brand-muted hover:text-brand-text hover:border-brand-accent cursor-pointer min-h-[36px]"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Volver a poner el {diaYNumero(desde - 1)}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="bg-brand-card border border-brand-border rounded-xl p-3">
@@ -675,7 +755,7 @@ export default function EditorHorario({
         ))}
       </div>
 
-      {datos.sectores.length > 0 && <ResumenSemana lunes={lunes} totales={generales} findes={findes} />}
+      {datos.sectores.length > 0 && <ResumenSemana lunes={lunes} totales={generales} findes={findes} desde={desde} />}
 
       {datos.sectores.length === 0 && (
         <div className="border border-dashed border-brand-border rounded-xl p-8 text-center">
@@ -759,6 +839,7 @@ export default function EditorHorario({
                         onQuitar={quitarPersona}
                         onRellenar={rellenarFila}
                         onTecla={alPresionar}
+                        dias={indicesDias}
                         findes={findes}
                         noches={noches}
                         marcas={marcas[normalizarNombre(persona.nombre)]}
@@ -769,10 +850,10 @@ export default function EditorHorario({
                     <td className="sticky left-0 z-10 bg-[#f3efe4] px-2 py-1.5 text-[11px] font-semibold text-brand-muted">
                       Trabajan
                     </td>
-                    {totales.map((t, i) => (
+                    {indicesDias.map((i) => (
                       <td key={i} className={cn('px-1 py-1.5 text-center text-[11px] font-semibold text-brand-text', claseColumna(findes[i]))}>
-                        {t.total}
-                        {t.noche > 0 && <span className="text-brand-accent"> ({t.noche}N)</span>}
+                        {totales[i].total}
+                        {totales[i].noche > 0 && <span className="text-brand-accent"> ({totales[i].noche}N)</span>}
                       </td>
                     ))}
                   </tr>
@@ -784,9 +865,9 @@ export default function EditorHorario({
                         <span className="font-normal text-brand-muted">12 a 15.30</span>
                       </span>
                     </td>
-                    {totales.map((t, i) => (
+                    {indicesDias.map((i) => (
                       <td key={i} className="px-1 py-1.5 text-center text-[11px] font-bold text-brand-text">
-                        {t.almuerzo}
+                        {totales[i].almuerzo}
                       </td>
                     ))}
                   </tr>
@@ -833,6 +914,8 @@ interface FilaProps {
   onQuitar: (si: number, pi: number) => void
   onRellenar: (si: number, pi: number, valor: string) => void
   onTecla: (e: React.KeyboardEvent<HTMLInputElement>) => void
+  /** Los días que se muestran (sin los sacados del principio). */
+  dias: number[]
   findes: boolean[]
   noches: boolean[]
   /** Los pedidos de cambio de esta persona, por día (aprobados o sin responder). */
@@ -853,6 +936,7 @@ const FilaPersona = memo(function FilaPersona({
   onQuitar,
   onRellenar,
   onTecla,
+  dias,
   findes,
   noches,
   marcas,
@@ -901,7 +985,8 @@ const FilaPersona = memo(function FilaPersona({
           )}
         </div>
       </td>
-      {persona.dias.map((valor, dia) => {
+      {dias.map((dia) => {
+        const valor = persona.dias[dia] ?? ''
         const marca = marcas?.[dia]
         return (
           <td key={dia} className={cn('p-0.5 relative', claseColumna(findes[dia]))}>

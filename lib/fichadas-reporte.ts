@@ -1,7 +1,7 @@
 // Lo que arma el reporte del mes en /admin/fichadas: los turnos de cada uno con
 // sus horas, y en qué sector de Horarios va cada persona del reloj.
 
-import { horarioDelTurno, lunesDe, normalizarNombre, tipoCelda, type DatosHorario } from '@/lib/horarios'
+import { diaEnLaSemana, horarioDelTurno, lunesDe, normalizarNombre, sumarDias, tipoCelda, type DatosHorario } from '@/lib/horarios'
 import { jornadaDe, nombreDe, type FichadaLeida, type PersonaFichero } from '@/lib/fichadas'
 
 export const SIN_SECTOR_HORARIOS = 'Sin sector en Horarios'
@@ -130,6 +130,7 @@ export function vincularHorarios(
 
   // semana (lunes) -> userid -> dónde figura esa semana
   const porSemana = new Map<string, Map<string, Ubicacion[]>>()
+  const datosPorSemana = new Map<string, DatosHorario>()
   const orden: string[] = []
   for (const semana of [...semanas].sort((a, b) => a.week_start.localeCompare(b.week_start))) {
     const enLaSemana = new Map<string, Ubicacion[]>()
@@ -145,6 +146,7 @@ export function vincularHorarios(
       }
     }
     porSemana.set(semana.week_start, enLaSemana)
+    datosPorSemana.set(semana.week_start, semana.data)
   }
   const lunesOrdenados = Array.from(porSemana.keys()).sort()
 
@@ -172,13 +174,21 @@ export function vincularHorarios(
     return ubicacionDelDia(ubicaciones, fecha, lunes).ubicacion.sector
   }
 
-  // Acá no vale otra semana: la celda tiene que ser la de ese día.
+  // Acá no vale otra semana: la celda tiene que ser la de ese día. Es la de su
+  // semana, salvo que ese día se haya armado en la anterior como día extra (un
+  // lunes feriado) y no esté en la suya.
   function celdaDe(userid: string, fecha: string): string | null {
     const lunes = lunesDe(fecha)
-    const ubicaciones = porSemana.get(lunes)?.get(userid)
-    if (!ubicaciones) return null
-    const { ubicacion, indice } = ubicacionDelDia(ubicaciones, fecha, lunes)
-    return ubicacion.dias?.[indice] ?? null
+    for (const l of [lunes, sumarDias(lunes, -7)]) {
+      const datos = datosPorSemana.get(l)
+      if (!datos) continue
+      const indice = Math.round((Date.parse(fecha) - Date.parse(l)) / 86400000)
+      if (!diaEnLaSemana(datos, indice)) continue
+      const ubicaciones = porSemana.get(l)?.get(userid)
+      if (!ubicaciones) return null
+      return ubicacionDelDia(ubicaciones, fecha, l).ubicacion.dias?.[indice] ?? null
+    }
+    return null
   }
 
   return { sectorDe, celdaDe, orden }

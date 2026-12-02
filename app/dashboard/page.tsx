@@ -16,7 +16,7 @@ import { fechaConDia, pesos } from '@/lib/propinas'
 import { datosNivel } from '@/lib/progresion'
 import { EN_BETA } from '@/lib/beta'
 import { hoyEnArgentina, sumarDias } from '@/lib/horarios'
-import { traerEventos } from '@/lib/eventos-datos'
+import { misMesasSinTildar, traerEventos } from '@/lib/eventos-datos'
 import { textoComida, textoHorario } from '@/lib/eventos'
 
 export default async function DashboardPage() {
@@ -80,6 +80,7 @@ export default async function DashboardPage() {
     { data: misAnotadas },
     francos,
     eventosSemana,
+    sinTildar,
   ] = await Promise.all([
     (enPrueba ? consultaGuias.eq('is_primary', true) : consultaGuias)
       // La guía principal va siempre primera, sin importar cuándo se creó.
@@ -122,6 +123,8 @@ export default async function DashboardPage() {
     mealsOpen ? francosDeLaSemana(supabase, profile.full_name ?? '', weekDays) : Promise.resolve(new Set<string>()),
     // Eventos y mesas de los próximos 7 días, para quien tiene el permiso (lo da Enzo en Usuarios).
     veEventos ? traerEventos(supabase, hoy, sumarDias(hoy, 6)) : Promise.resolve(null),
+    // Las mesas personalizadas en las que le falta tildar lo suyo (Paz, Bruno, Nahue, Luciano).
+    veEventos ? misMesasSinTildar(supabase) : Promise.resolve([]),
   ])
 
   // Tu progreso: las guías de tu puesto. Las capacitaciones para todo el
@@ -299,6 +302,7 @@ export default async function DashboardPage() {
         const lista = eventosSemana.eventos
         const deHoy = lista.filter((e) => e.fecha === hoy)
         const siguiente = deHoy[0] ?? lista[0]
+        const mesasSinTildar = Array.from(new Map(sinTildar.map((m) => [m.eventoId, m])).values())
         return (
           <Link
             href="/dashboard/eventos"
@@ -327,6 +331,11 @@ export default async function DashboardPage() {
                       .join(' · ')
                   : 'Nada cargado para los próximos 7 días'}
               </p>
+              {mesasSinTildar.length > 0 && (
+                <p className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800">
+                  Te falta tildar {mesasSinTildar.length === 1 ? `la mesa ${mesasSinTildar[0].nombre}` : `${mesasSinTildar.length} mesas`}
+                </p>
+              )}
             </div>
             <ChevronRight className="w-4 h-4 text-brand-muted flex-shrink-0" />
           </Link>

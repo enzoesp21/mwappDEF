@@ -204,6 +204,20 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
   lunes feriado) y cada persona pasa a tener 8 o 9 celdas. Sin el campo, 7 días como siempre.
   Nunca dar por hecho 7 días: usar `cantidadDias(datos)` y `nombreDiaCorto(i)` (i % 7).
   Al copiar la semana se vuelve a lunes a domingo.
+- **Días sacados del principio** (`datos.diasQuitados`, 0 a 2; Facu, 02/12: después de un finde
+  largo no quiere repetir el lunes y el martes que ya armó como días extra de la anterior):
+  - Al crear una semana copiando la de justo antes, si esa tenía días extra, salen sacados solos
+    (`copiarDatos(datos, true)`), con lo que se cargó allá. En el editor se sacan o se vuelven a
+    poner, solo hasta los días extra que trae la anterior (`extraAnterior`); si la anterior ya no
+    los trae, avisa en rojo.
+  - Las celdas siguen guardadas (el array mide lo mismo y la posición i sigue siendo lunes + i),
+    pero no se muestran ni cuentan: recorrer los días con `diasDeLaSemana(datos)` y preguntar
+    `diaEnLaSemana(datos, i)`; nunca `0..cantidadDias`.
+  - Por fecha, ese día sale de la semana anterior: `horarioDelDia`, `celdaDe` (fichadas), francos
+    de la comida (`francosSegunHorario` con `anterior`), propina general y, en la base,
+    `reloj_para_propinas` (`fix_horario_finde_largo.sql`: toma la semana que trae ese día).
+  - El personal, ese lunes y martes, ve primero la semana anterior (la que los trae); los botones
+    de semana dicen las fechas en vez de "Esta semana" y "La que viene".
 - Almuerzo (12 a 15.30): cuenta quien trabaja en algún momento de esa franja, leyendo la hora
   de entrada y salida del texto (`horarioDelTurno`, `estaAlAlmuerzo`). "8 A 16.30", "11C", "14C"
   sí; "16C", "7.30 A 12" y "M9+NOCHE..." no. Fila "Almuerzo" en cada sector del editor y
@@ -319,6 +333,15 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
   - el mes con puntos por día, el día elegido y "Próximos";
   - la ventana `FormEvento`, con `EnPantalla`.
   - En Inicio, quien tiene el permiso ve una tarjeta con lo de hoy o de los próximos 7 días.
+  - **El resto del personal** (Enzo, 23/11: "que le aparezca al personal si hay algún evento, tipo
+    el sábado boda en Ala Wai, sin detalle de pax"; "en el horario, no en el inicio"):
+    - En su pantalla de Horario, entre "Mi semana" y la tabla, ve "Eventos esta semana" (o "de la
+      semana que viene") (`EventosDeLaSemana`): solo los eventos privados de la semana que está
+      mirando, con el día, qué es y el salón. Las mesas personalizadas no van.
+    - Lo devuelve la RPC `eventos_para_personal` (`add_eventos_para_personal.sql`). Nunca da el
+      nombre del cliente, ni pax, ni horario, ni menú: "Boda …" → Boda, "XV …" o "15" → Fiesta
+      de 15, "Bodas de oro" y "Cumpleaños"; lo demás, "Evento privado".
+    - Sin el SQL o sin eventos, la tarjeta no aparece.
   - **En el editor de horarios** (Enzo, 12/11: "que a Facu cuando hace el horario ya le aparezca
     que ese día hay algo"):
     - abajo del clima va "Eventos y mesas de la semana" (`EventosSemana`), día por día;
@@ -326,6 +349,20 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
       hay un evento privado, si no "1 mesa" o "2 mesas" en verde. El detalle está en el recuadro de
       arriba (en la computadora, también al pasar el mouse).
     - Solo se muestra; no cambia el horario.
+- **Tildes de las mesas personalizadas** (Enzo, 02/12: "que podamos poner que lo leímos o TILDAR que
+  ya está registrado y sabemos qué tenemos que hacer"; `add_eventos_tildes.sql`):
+  - Solo en las mesas (tipo `mesa`), no en los eventos privados (bodas, XV).
+  - Seis tareas (`eventos_tareas`, con quién la tilda): Paz la reserva; Bruno fiambres y stock de
+    bebidas y vinos; Facu (sus dos usuarios) pedido de lomos, fiambres y mercadería; Nahue los
+    brownies; Enzo personal y armado de la mesa el día previo; Luciano avisarle a cocina. Para
+    cambiar a alguien, se cambia `personas` en esa tabla.
+  - Cada uno tilda o destilda solo lo suyo con la RPC `tildar_evento` (nadie escribe directo).
+    Queda en `eventos_tildes` quién y cuándo. Las ve quien ve el calendario.
+  - Si a la mesa le cambian fecha, hora, comida, pax, salón o menú y detalles, el trigger
+    `eventos_borrar_tildes` borra sus tildes: hay que volver a leerla. El nombre no las borra.
+  - Pantalla: en cada mesa, "¿Ya la leyeron?" (`TildesMesa`), "3/6" en Próximos y arriba
+    "Te falta tildar". `mis_mesas_sin_tildar()` da el número rojo de Eventos en el menú de los
+    encargados y el aviso en la tarjeta de Inicio. Sin el SQL, nada de esto aparece.
 - Lógica pura y pruebas en `lib/eventos.ts`; lo de la base en `lib/eventos-datos.ts`; acciones en
   `app/actions/eventos.ts`.
 

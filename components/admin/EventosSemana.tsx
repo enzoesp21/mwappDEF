@@ -7,6 +7,8 @@ import { eventosPorDia, textoComida, textoHorario, textoSalon, type Evento } fro
 interface Props {
   lunes: string
   totalDias: number
+  /** Desde qué día (0 = lunes): sin los que ya se armaron en la semana anterior. */
+  desde?: number
   eventos: Evento[]
   /** Si no se pudieron leer (por ejemplo, falta el SQL). */
   error: string | null
@@ -17,9 +19,9 @@ interface Props {
  * editor de horarios (Enzo, 12/11: "que a Facu cuando hace el horario ya le
  * aparezca que ese día hay algo"). Se cargan en Eventos.
  */
-export default function EventosSemana({ lunes, totalDias, eventos, error }: Props) {
+export default function EventosSemana({ lunes, totalDias, desde = 0, eventos, error }: Props) {
   const porDia = eventosPorDia(eventos)
-  const dias = Array.from({ length: totalDias }, (_, i) => ({ i, fecha: sumarDias(lunes, i) })).filter(
+  const dias = Array.from({ length: totalDias - desde }, (_, j) => ({ i: desde + j, fecha: sumarDias(lunes, desde + j) })).filter(
     (d) => porDia.has(d.fecha)
   )
   const mes = lunes.slice(0, 7)

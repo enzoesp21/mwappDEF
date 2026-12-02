@@ -33,6 +33,14 @@ export interface DatosHorario {
    * Si no está, la semana tiene sus 7 días de siempre.
    */
   diasExtra?: number
+  /**
+   * Los primeros días de la semana (0, 1 o 2) que ya se armaron en la semana
+   * anterior como días extra (Facu, 02/12: después de un finde largo, el lunes
+   * y el martes ya están en la de antes y no los quiere repetir). Esas celdas
+   * quedan guardadas pero no se muestran ni cuentan: ese día vale la semana
+   * anterior.
+   */
+  diasQuitados?: number
 }
 
 export type EstadoSemana = 'draft' | 'published'
@@ -56,6 +64,24 @@ export const MAX_DIAS_EXTRA = 2
 export function cantidadDias(datos: DatosHorario): number {
   const extra = datos.diasExtra ?? 0
   return 7 + (Number.isInteger(extra) ? Math.min(Math.max(extra, 0), MAX_DIAS_EXTRA) : 0)
+}
+
+/** Desde qué día arranca la semana: 0 (el lunes), o 1 o 2 si se sacaron días del principio. */
+export function primerDia(datos: DatosHorario): number {
+  const q = datos.diasQuitados ?? 0
+  return Number.isInteger(q) ? Math.min(Math.max(q, 0), MAX_DIAS_EXTRA) : 0
+}
+
+/** Los días que van en esta semana (su posición): sin los que se sacaron del principio. */
+export function diasDeLaSemana(datos: DatosHorario): number[] {
+  const total = cantidadDias(datos)
+  const desde = primerDia(datos)
+  return Array.from({ length: total - desde }, (_, i) => desde + i)
+}
+
+/** Si ese día (su posición) va en esta semana. */
+export function diaEnLaSemana(datos: DatosHorario, indice: number): boolean {
+  return indice >= primerDia(datos) && indice < cantidadDias(datos)
 }
 
 /** Nombre del día por su posición: el 7 vuelve a ser lunes. */
@@ -113,10 +139,11 @@ export function fechasDeLaSemana(lunes: string, dias = 7): string[] {
 
 /**
  * "21 al 27 de septiembre", o "28 de septiembre al 4 de octubre". Con días
- * extra llega hasta el último: "5 al 12 de octubre".
+ * extra llega hasta el último: "5 al 12 de octubre". Sin los días sacados del
+ * principio (`desde`), arranca después: "9 al 13 de diciembre".
  */
-export function etiquetaSemana(lunes: string, dias = 7): string {
-  const a = aFecha(lunes)
+export function etiquetaSemana(lunes: string, dias = 7, desde = 0): string {
+  const a = aFecha(sumarDias(lunes, desde))
   const b = aFecha(sumarDias(lunes, dias - 1))
   const mesA = MESES[a.getUTCMonth()]
   const mesB = MESES[b.getUTCMonth()]
@@ -398,19 +425,52 @@ export function ultimoDiaExtraTieneDatos(datos: DatosHorario): boolean {
 }
 
 /**
+ * Saca el primer día que queda (el lunes, después el martes) porque ya se armó
+ * en la semana anterior como día extra. Lo escrito no se borra: queda guardado
+ * sin mostrarse, y vuelve si se lo vuelve a poner. Sus marcas de feriado y de
+ * noche sí se sacan.
+ */
+export function quitarDiaDelPrincipio(datos: DatosHorario): DatosHorario {
+  const desde = primerDia(datos)
+  if (desde >= MAX_DIAS_EXTRA) return datos
+  const sinEse = (l?: number[]) => (l ? l.filter((d) => d !== desde) : l)
+  return {
+    ...datos,
+    diasQuitados: desde + 1,
+    ...(datos.feriados ? { feriados: sinEse(datos.feriados) } : {}),
+    ...(datos.noches ? { noches: sinEse(datos.noches) } : {}),
+  }
+}
+
+/** Vuelve a poner el último día que se sacó del principio, con lo que tenía. */
+export function devolverDiaDelPrincipio(datos: DatosHorario): DatosHorario {
+  const desde = primerDia(datos)
+  if (desde === 0) return datos
+  const { diasQuitados: _, ...resto } = datos
+  return desde > 1 ? { ...resto, diasQuitados: desde - 1 } : resto
+}
+
+/**
  * Copia una semana dejando la estructura y los horarios, para editar encima.
  * Los feriados no se copian: son de una fecha puntual. Los días con noche sí:
  * la temporada dura varias semanas. Los días extra tampoco: la copia es
  * siempre de lunes a domingo.
+ *
+ * `esLaAnterior`: la copiada es la semana justo anterior. Si esa tenía días
+ * extra (el lunes y el martes de esta, por un finde largo), acá esos días ya
+ * salen sacados (`diasQuitados`), con lo que se cargó allá, para no armarlos
+ * dos veces (pedido de Facu, 02/12). Se pueden volver a poner.
  */
-export function copiarDatos(datos: DatosHorario): DatosHorario {
+export function copiarDatos(datos: DatosHorario, esLaAnterior = false): DatosHorario {
+  const yaArmados = esLaAnterior ? cantidadDias(datos) - 7 : 0
   return {
-    ...(datos.noches ? { noches: datos.noches.filter((d) => d < 7) } : {}),
+    ...(datos.noches ? { noches: datos.noches.filter((d) => d < 7 && d >= yaArmados) } : {}),
+    ...(yaArmados > 0 ? { diasQuitados: yaArmados } : {}),
     sectores: datos.sectores.map((s) => ({
       nombre: s.nombre,
       personas: s.personas.map((p) => ({
         nombre: p.nombre,
-        dias: Array.from({ length: 7 }, (_, i) => p.dias[i] ?? ''),
+        dias: Array.from({ length: 7 }, (_, i) => (i < yaArmados ? p.dias[7 + i] : p.dias[i]) ?? ''),
       })),
     })),
   }
@@ -424,6 +484,12 @@ export function validarDatos(datos: unknown): datos is DatosHorario {
   if (
     d.diasExtra !== undefined &&
     !(Number.isInteger(d.diasExtra) && d.diasExtra >= 0 && d.diasExtra <= MAX_DIAS_EXTRA)
+  ) {
+    return false
+  }
+  if (
+    d.diasQuitados !== undefined &&
+    !(Number.isInteger(d.diasQuitados) && d.diasQuitados >= 0 && d.diasQuitados <= MAX_DIAS_EXTRA)
   ) {
     return false
   }

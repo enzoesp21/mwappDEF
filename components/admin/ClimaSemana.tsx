@@ -32,6 +32,8 @@ const VIENTO_FUERTE = 40
 interface Props {
   lunes: string
   totalDias: number
+  /** Desde qué día (0 = lunes): sin los que ya se armaron en la semana anterior. */
+  desde?: number
   /** null si no se pudo pedir el pronóstico. */
   clima: Record<string, ClimaDia> | null
 }
@@ -40,7 +42,7 @@ interface Props {
  * El tiempo de cada día de la semana en Mar del Plata, arriba del editor, para
  * armar el horario sabiendo qué día viene lindo o con lluvia.
  */
-export default function ClimaSemana({ lunes, totalDias, clima }: Props) {
+export default function ClimaSemana({ lunes, totalDias, desde = 0, clima }: Props) {
   if (!clima) {
     return (
       <p className="text-[11px] text-brand-muted">
@@ -49,7 +51,7 @@ export default function ClimaSemana({ lunes, totalDias, clima }: Props) {
     )
   }
 
-  const dias = Array.from({ length: totalDias }, (_, i) => ({ i, fecha: sumarDias(lunes, i) }))
+  const dias = Array.from({ length: totalDias - desde }, (_, j) => ({ i: desde + j, fecha: sumarDias(lunes, desde + j) }))
   if (!dias.some((d) => clima[d.fecha])) {
     return (
       <p className="text-[11px] text-brand-muted">

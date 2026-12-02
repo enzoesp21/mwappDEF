@@ -6,6 +6,7 @@ import NotificationBell from '@/components/NotificationBell'
 import TirarParaActualizar from '@/components/navegacion/TirarParaActualizar'
 import type { Notification } from '@/lib/types'
 import { hoyEnArgentina, lunesDe } from '@/lib/horarios'
+import { misMesasSinTildar } from '@/lib/eventos-datos'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,7 +27,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
 
   if (!profile || profile.role !== 'admin') redirect('/dashboard')
 
-  const [{ count: pendingCount }, { count: pendingCorrections }, { count: pedidosHorario }] = await Promise.all([
+  const [{ count: pendingCount }, { count: pendingCorrections }, { count: pedidosHorario }, sinTildar] = await Promise.all([
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     supabase
       .from('exam_results')
@@ -38,6 +39,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       .select('id', { count: 'exact', head: true })
       .eq('estado', 'pendiente')
       .gte('semana', lunesDe(hoyEnArgentina())),
+    // Mesas personalizadas en las que a este encargado le falta tildar lo suyo (sin el SQL, ninguna).
+    misMesasSinTildar(supabase),
   ])
 
   const { data: rawNotifications } = await supabase
@@ -60,6 +63,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         pendingCount={pendingCount ?? 0}
         pendingCorrections={pendingCorrections ?? 0}
         pedidosHorario={pedidosHorario ?? 0}
+        mesasSinTildar={new Set(sinTildar.map((m) => m.eventoId)).size}
       />
       {/* Desktop: offset for sidebar. Mobile: offset for top bar */}
       <div className="lg:pl-60 pt-14 lg:pt-0">

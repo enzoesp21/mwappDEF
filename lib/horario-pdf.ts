@@ -2,6 +2,8 @@ import { jsPDF } from 'jspdf'
 import { autoTable, type CellHookData } from 'jspdf-autotable'
 import {
   cantidadDias,
+  diasDeLaSemana,
+  primerDia,
   esFeriado,
   nombreDia,
   nombreDiaCorto,
@@ -64,8 +66,8 @@ function fondoDeCelda(valor: string, finde: boolean, hayNoche: boolean): RGB {
   }
 }
 
-export function nombreDelArchivo(lunes: string, dias = 7): string {
-  return 'Horarios MW ' + etiquetaSemana(lunes, dias) + '.pdf'
+export function nombreDelArchivo(lunes: string, dias = 7, desde = 0): string {
+  return 'Horarios MW ' + etiquetaSemana(lunes, dias, desde) + '.pdf'
 }
 
 /**
@@ -104,7 +106,9 @@ export function generarPDFHorario(datos: DatosHorario, lunes: string, logo: stri
   const altoPagina = doc.internal.pageSize.getHeight()
   const margen = 10
   const totalDias = cantidadDias(datos)
-  const semana = 'Semana del ' + etiquetaSemana(lunes, totalDias)
+  // Sin los días sacados del principio (ya están en la semana anterior).
+  const dias = diasDeLaSemana(datos)
+  const semana = 'Semana del ' + etiquetaSemana(lunes, totalDias, primerDia(datos))
 
   // La primera hoja lleva la franja grande; las demás, una más finita.
   const altoFranja = 27
@@ -178,9 +182,9 @@ export function generarPDFHorario(datos: DatosHorario, lunes: string, logo: stri
   // Días con servicio de noche: quien cierra esos días, hace noche.
   const noches = diasConNoche(datos)
   // Con días extra las columnas son más angostas: nombres cortos ("LUN 12").
-  const encabezadoDias = findes.map(
-    (_, i) =>
-      (totalDias > 7 ? nombreDiaCorto(i) : nombreDia(i)).toUpperCase() +
+  const encabezadoDias = dias.map(
+    (i) =>
+      (dias.length > 7 ? nombreDiaCorto(i) : nombreDia(i)).toUpperCase() +
       ' ' +
       numeroDeDia(lunes, i) +
       (esFeriado(datos, i) ? ' · FERIADO' : '')
@@ -192,7 +196,7 @@ export function generarPDFHorario(datos: DatosHorario, lunes: string, logo: stri
   const altoEncabezado = 4.8
   // Anchos fijos: si no, cada sector se acomoda solo y no se alinean entre sí.
   const anchoNombre = 44
-  const anchoDia = (anchoPagina - 2 * margen - anchoNombre) / totalDias
+  const anchoDia = (anchoPagina - 2 * margen - anchoNombre) / dias.length
   let y = inicioPrimera
 
   for (const sector of datos.sectores) {
@@ -214,11 +218,11 @@ export function generarPDFHorario(datos: DatosHorario, lunes: string, logo: stri
       theme: 'grid',
       // El nombre del sector va en la primera celda, sobre el color del logo.
       head: [[sector.nombre.toUpperCase(), ...encabezadoDias]],
-      body: personas.map((p) => [p.nombre, ...p.dias.map((c) => c || '')]),
+      body: personas.map((p) => [p.nombre, ...dias.map((i) => p.dias[i] || '')]),
       foot: [
         [
           'Trabajan',
-          ...totales.map((t) => (t.noche > 0 ? t.total + '  (' + t.noche + ' noche)' : String(t.total))),
+          ...dias.map((i) => totales[i]).map((t) => (t.noche > 0 ? t.total + '  (' + t.noche + ' noche)' : String(t.total))),
         ],
       ],
       styles: {
@@ -247,7 +251,7 @@ export function generarPDFHorario(datos: DatosHorario, lunes: string, logo: stri
       },
       columnStyles: {
         0: { halign: 'left', cellWidth: anchoNombre, fontStyle: 'bold' },
-        ...Object.fromEntries(Array.from({ length: totalDias }, (_, i) => [i + 1, { cellWidth: anchoDia }])),
+        ...Object.fromEntries(dias.map((_, j) => [j + 1, { cellWidth: anchoDia }])),
       },
       showHead: 'everyPage',
       rowPageBreak: 'avoid',
@@ -263,7 +267,7 @@ export function generarPDFHorario(datos: DatosHorario, lunes: string, logo: stri
           if (data.section === 'foot') data.cell.styles.textColor = GRIS
           return
         }
-        const dia = col - 1
+        const dia = dias[col - 1]
         if (data.section === 'head' && findes[dia]) {
           data.cell.styles.fillColor = VERDE
           data.cell.styles.textColor = BLANCO

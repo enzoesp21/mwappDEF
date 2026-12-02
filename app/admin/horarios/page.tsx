@@ -31,7 +31,7 @@ export default async function AdminHorariosPage() {
   const [{ data: semanas }, { count: pedidosSinResponder, error: errorPedidos }] = await Promise.all([
     supabase
       .from('schedule_weeks')
-      .select('id, week_start, status, published_at, updated_at, dias_extra:data->diasExtra')
+      .select('id, week_start, status, published_at, updated_at, dias_extra:data->diasExtra, dias_quitados:data->diasQuitados')
       .order('week_start', { ascending: false })
       .limit(20),
     supabase
@@ -92,9 +92,12 @@ export default async function AdminHorariosPage() {
             const publicada = s.status === 'published'
             const esEstaSemana = lunes === lunesActual
             const extra = Number(s.dias_extra ?? 0)
+            const quitados = Number(s.dias_quitados ?? 0)
             const etiqueta = etiquetaSemana(
               lunes,
-              7 + (Number.isInteger(extra) ? Math.min(Math.max(extra, 0), MAX_DIAS_EXTRA) : 0)
+              7 + (Number.isInteger(extra) ? Math.min(Math.max(extra, 0), MAX_DIAS_EXTRA) : 0),
+              // Sin los días que ya están en la semana anterior (finde largo).
+              Number.isInteger(quitados) ? Math.min(Math.max(quitados, 0), MAX_DIAS_EXTRA) : 0
             )
             return (
               <div key={s.id as string} className="flex items-center gap-2 pr-2">

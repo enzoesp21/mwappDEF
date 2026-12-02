@@ -6,6 +6,7 @@ import {
   copiarDatos,
   lunesDe,
   semanaVacia,
+  sumarDias,
   validarDatos,
   type DatosHorario,
 } from '@/lib/horarios'
@@ -63,12 +64,15 @@ export async function crearSemanaAction(
   if (copiarAnterior) {
     const { data: anterior } = await supabase
       .from('schedule_weeks')
-      .select('data')
+      .select('week_start, data')
       .lt('week_start', lunes)
       .order('week_start', { ascending: false })
       .limit(1)
       .maybeSingle()
-    if (anterior && validarDatos(anterior.data)) datos = copiarDatos(anterior.data)
+    if (anterior && validarDatos(anterior.data)) {
+      // Si es la de justo antes y tenía días extra, esos días acá ya salen sacados.
+      datos = copiarDatos(anterior.data, anterior.week_start === sumarDias(lunes, -7))
+    }
   }
 
   const { data: creada, error } = await supabase

@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import {
   buscarPersona,
   cantidadDias,
+  primerDia,
   diasConNoche,
   etiquetaSemana,
   ahoraEnArgentina,
@@ -20,6 +21,8 @@ import { leerPedido, type PedidoHorario } from '@/lib/pedidos-horario'
 import MiSemana from '@/components/horario/MiSemana'
 import TablaHorario from '@/components/horario/TablaHorario'
 import PedidosHorario from '@/components/horario/PedidosHorario'
+import EventosDeLaSemana from '@/components/eventos/EventosDeLaSemana'
+import { traerEventosParaPersonal } from '@/lib/eventos-datos'
 
 export const dynamic = 'force-dynamic'
 
@@ -74,8 +77,10 @@ export default async function HorarioPage({ searchParams }: Props) {
   const publicadas = (semanas ?? []).filter((s) => validarDatos(s.data))
 
   // La de esta semana y la que viene, si ya está publicada (se publica el domingo).
+  // También la anterior si con sus días extra todavía llega a hoy (un lunes
+  // feriado después de un finde largo).
   const vigentes = publicadas
-    .filter((s) => (s.week_start as string) >= lunesActual)
+    .filter((s) => sumarDias(s.week_start as string, cantidadDias(s.data as DatosHorario) - 1) >= hoy)
     .sort((a, b) => (a.week_start as string).localeCompare(b.week_start as string))
     .slice(0, 2)
 
@@ -107,7 +112,9 @@ export default async function HorarioPage({ searchParams }: Props) {
   // Puede caer en un día extra (el lunes siguiente, si se sumó por un feriado).
   const totalDias = cantidadDias(datos)
   const desdeElLunes = Math.round((Date.parse(hoy) - Date.parse(lunes)) / 86_400_000)
-  const indiceHoy = desdeElLunes >= 0 && desdeElLunes < totalDias ? desdeElLunes : null
+  // Si hoy es un día sacado de esta semana (ya está en la anterior), acá no hay "Hoy".
+  const desde = primerDia(datos)
+  const indiceHoy = desdeElLunes >= desde && desdeElLunes < totalDias ? desdeElLunes : null
   // Vieja de verdad solo si ya pasó entera: con días extra puede cubrir hoy.
   const esVieja = desdeElLunes >= totalDias
 
@@ -115,6 +122,18 @@ export default async function HorarioPage({ searchParams }: Props) {
   const otros = (usuarios ?? []).map((u) => (u.full_name as string) ?? '')
   // Primero el vínculo de la planilla; si no hay, por nombre.
   const misFilas = buscarPersona(datos, miNombre, otros, propios)
+
+  // Los eventos privados de la semana que se ve, sin detalles (Enzo, 23/11). Si
+  // se muestra la semana anterior porque la de esta no se publicó, los de esta.
+  const desdeEventos = esVieja ? lunesActual : sumarDias(lunes, desde)
+  const eventos = await traerEventosParaPersonal(
+    supabase,
+    desdeEventos,
+    sumarDias(esVieja ? lunesActual : lunes, (esVieja ? 7 : totalDias) - 1)
+  )
+  // Si entre las opciones está la semana anterior estirada (finde largo), "Esta
+  // semana" y "La que viene" confunden: cada botón dice sus fechas.
+  const conFechas = opciones.some((s) => (s.week_start as string) < lunesActual)
 
   return (
     <div className="space-y-4 animate-slide-up">
@@ -136,7 +155,15 @@ export default async function HorarioPage({ searchParams }: Props) {
                   activa ? 'bg-brand-accent text-white' : 'text-brand-muted hover:text-brand-text'
                 )}
               >
-                {esEsta ? 'Esta semana' : 'La que viene'}
+                {conFechas
+                  ? etiquetaSemana(
+                      s.week_start as string,
+                      cantidadDias(s.data as DatosHorario),
+                      primerDia(s.data as DatosHorario)
+                    )
+                  : esEsta
+                    ? 'Esta semana'
+                    : 'La que viene'}
               </Link>
             )
           })}
@@ -146,7 +173,7 @@ export default async function HorarioPage({ searchParams }: Props) {
       <div className="flex items-center gap-2 text-sm text-brand-text">
         <Clock className="w-4 h-4 text-brand-accent flex-shrink-0" />
         <span>
-          Semana del <strong>{etiquetaSemana(lunes, totalDias)}</strong>
+          Semana del <strong>{etiquetaSemana(lunes, totalDias, desde)}</strong>
         </span>
       </div>
 
@@ -164,8 +191,15 @@ export default async function HorarioPage({ searchParams }: Props) {
           hoy={indiceHoy}
           feriados={datos.feriados ?? []}
           noches={diasConNoche(datos)}
+          desde={desde}
         />
       )}
+
+      <EventosDeLaSemana
+        eventos={eventos}
+        hoy={hoy}
+        titulo={!esVieja && lunes > lunesActual ? 'Eventos de la semana que viene' : 'Eventos esta semana'}
+      />
 
       <TablaHorario
         datos={datos}

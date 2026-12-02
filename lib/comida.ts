@@ -11,7 +11,7 @@
  * Lógica pura: no lee la base ni la hora.
  */
 
-import { tipoCelda, type DatosHorario, type PersonaHorario } from '@/lib/horarios'
+import { diaEnLaSemana, tipoCelda, type DatosHorario, type PersonaHorario } from '@/lib/horarios'
 import type { WeekDay } from '@/lib/meals-utils'
 
 export function claveComida(fecha: string, comida: string): string {
@@ -23,20 +23,31 @@ export function claveComida(fecha: string, comida: string): string {
  * `filas` son sus filas en el horario (puede estar en dos sectores): es
  * franco solo si no trabaja en ninguna. Sin horario o sin encontrarla, no
  * hay ninguno y se pregunta todo, como siempre.
+ *
+ * Si a esa semana se le sacaron el lunes y el martes porque ya estaban en la
+ * anterior como días extra (finde largo), esos días se leen de la anterior
+ * (`anterior`); sin ella, se pregunta.
  */
 export function francosSegunHorario(
   datos: DatosHorario | null,
   filas: PersonaHorario[],
-  semana: WeekDay[]
+  semana: WeekDay[],
+  anterior?: { datos: DatosHorario; filas: PersonaHorario[] } | null
 ): Set<string> {
   const francos = new Set<string>()
-  if (!datos || filas.length === 0) return francos
-  semana.forEach((dia, i) => {
-    const libre = filas.every((p) => {
+  if (!datos) return francos
+  const esFranco = (personas: PersonaHorario[], i: number) =>
+    personas.length > 0 &&
+    personas.every((p) => {
       const tipo = tipoCelda(p.dias[i] ?? '')
       return tipo === 'libre' || tipo === 'vacaciones' || tipo === 'licencia' || tipo === 'otro_lugar'
     })
-    if (libre) francos.add(dia.date)
+  semana.forEach((dia, i) => {
+    if (diaEnLaSemana(datos, i)) {
+      if (esFranco(filas, i)) francos.add(dia.date)
+    } else if (anterior && diaEnLaSemana(anterior.datos, 7 + i)) {
+      if (esFranco(anterior.filas, 7 + i)) francos.add(dia.date)
+    }
   })
   return francos
 }

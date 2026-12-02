@@ -61,6 +61,8 @@ export interface SemanaHorarios {
   /** El lunes, "2026-10-26". */
   week_start: string
   sectores: SectorHorario[]
+  /** Los días del principio que no van (ya estaban en la anterior como días extra). */
+  diasQuitados?: number
 }
 
 /**
@@ -80,6 +82,7 @@ export function sectorDeLaQuincena(nombresHorario: string[], semanas: SemanaHora
         if (!claves.has(normalizarNombre(persona.nombre ?? ''))) continue
         primero ??= nombreSector
         ;(persona.dias ?? []).forEach((celda, i) => {
+          if (i < (semana.diasQuitados ?? 0)) return
           const fecha = sumarDias(semana.week_start, i)
           if (fecha >= desde && fecha <= hasta && tipoCelda(celda ?? '') === 'turno') {
             turnos.set(nombreSector, (turnos.get(nombreSector) ?? 0) + 1)

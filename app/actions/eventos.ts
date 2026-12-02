@@ -75,3 +75,27 @@ export async function borrarEventoAction(id: string): Promise<{ ok: true } | { o
   revalidar()
   return { ok: true }
 }
+
+/**
+ * Tilda (o destilda) lo suyo en una mesa personalizada: que ya la leyó y sabe
+ * qué tiene que hacer (Enzo, 02/12). La base frena que alguien tilde lo de otro.
+ */
+export async function tildarEventoAction(
+  eventoId: string,
+  tarea: string,
+  listo: boolean
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { supabase, error: sinPermiso } = await sesionConPermiso()
+  if (sinPermiso) return { ok: false, error: sinPermiso }
+
+  const { error } = await supabase.rpc('tildar_evento', { p_evento: eventoId, p_tarea: tarea, p_listo: listo })
+  if (error) {
+    if (/tildar_evento|eventos_tildes|eventos_tareas/i.test(error.message) && /does not exist|schema cache|could not find/i.test(error.message)) {
+      return { ok: false, error: 'Falta correr el SQL de las tildes (supabase/add_eventos_tildes.sql) en Supabase.' }
+    }
+    return { ok: false, error: 'No se pudo guardar: ' + error.message }
+  }
+  revalidar()
+  revalidatePath('/admin', 'layout')
+  return { ok: true }
+}

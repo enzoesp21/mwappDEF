@@ -2,7 +2,7 @@
 // según el horario publicado de esa semana. La lógica está en lib/comida.ts.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { buscarPersona, validarDatos, type DatosHorario } from '@/lib/horarios'
+import { buscarPersona, primerDia, sumarDias, validarDatos, type DatosHorario } from '@/lib/horarios'
 import { misNombresDeHorario } from '@/lib/horarios-datos'
 import { francosSegunHorario } from '@/lib/comida'
 import type { WeekDay } from '@/lib/meals-utils'
@@ -19,19 +19,25 @@ export async function francosDeLaSemana(
   semana: WeekDay[]
 ): Promise<Set<string>> {
   if (semana.length === 0 || !nombreCompleto.trim()) return new Set()
-  const [{ data: horario }, { data: usuarios }, propios] = await Promise.all([
+  const lunes = semana[0].date
+  // Esta semana y la anterior: si el lunes y el martes ya se armaron allá como
+  // días extra (finde largo), salen de ahí.
+  const [{ data: semanas }, { data: usuarios }, propios] = await Promise.all([
     supabase
       .from('schedule_weeks')
-      .select('data')
-      .eq('week_start', semana[0].date)
-      .eq('status', 'published')
-      .maybeSingle(),
+      .select('week_start, data')
+      .in('week_start', [lunes, sumarDias(lunes, -7)])
+      .eq('status', 'published'),
     supabase.from('profiles').select('full_name'),
     misNombresDeHorario(supabase),
   ])
+  const horario = (semanas ?? []).find((s) => s.week_start === lunes)
   if (!horario || !validarDatos(horario.data)) return new Set()
   const datos = horario.data as DatosHorario
   const otros = (usuarios ?? []).map((u) => (u.full_name as string) ?? '')
-  const filas = buscarPersona(datos, nombreCompleto, otros, propios).map((f) => f.persona)
-  return francosSegunHorario(datos, filas, semana)
+  const filasDe = (d: DatosHorario) => buscarPersona(d, nombreCompleto, otros, propios).map((f) => f.persona)
+  const previa = primerDia(datos) > 0 ? (semanas ?? []).find((s) => s.week_start !== lunes) : undefined
+  const anterior =
+    previa && validarDatos(previa.data) ? { datos: previa.data as DatosHorario, filas: filasDe(previa.data as DatosHorario) } : null
+  return francosSegunHorario(datos, filasDe(datos), semana, anterior)
 }

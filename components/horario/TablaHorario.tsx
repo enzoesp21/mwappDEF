@@ -5,6 +5,7 @@ import { Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import {
   cantidadDias,
+  diasDeLaSemana,
   esFeriado,
   nombreDiaCorto,
   normalizarNombre,
@@ -32,6 +33,8 @@ export default function TablaHorario({ datos, lunes, hoy, resaltar }: Props) {
   const totalDias = cantidadDias(datos)
   const findes = Array.from({ length: totalDias }, (_, i) => pintaComoFinde(datos, i))
   const noches = diasConNoche(datos)
+  // Sin los días sacados del principio: ya están en la semana anterior (finde largo).
+  const dias = diasDeLaSemana(datos)
   const filtro = normalizarNombre(busqueda)
   const sectores = useMemo(() => {
     if (!filtro) return datos.sectores
@@ -94,14 +97,14 @@ export default function TablaHorario({ datos, lunes, hoy, resaltar }: Props) {
                   ocupaba media pantalla y los turnos quedaban chiquitos). */}
               <table
                 className="w-full table-fixed text-[11px] border-collapse"
-                style={{ minWidth: 100 + totalDias * 72 }}
+                style={{ minWidth: 100 + dias.length * 72 }}
               >
                 <thead>
                   <tr className="border-b border-brand-border">
                     <th className="sticky left-0 z-10 bg-brand-card text-left font-semibold text-brand-muted px-2 py-1.5 w-[100px]">
                       &nbsp;
                     </th>
-                    {findes.map((_, i) => (
+                    {dias.map((i) => (
                       <th
                         key={i}
                         className={cn(
@@ -132,7 +135,7 @@ export default function TablaHorario({ datos, lunes, hoy, resaltar }: Props) {
                           {p.nombre}
                           {esVos && <span className="ml-1 text-[9px] text-brand-accent font-bold">VOS</span>}
                         </td>
-                        {p.dias.map((valor, i) => (
+                        {dias.map((i) => ({ i, valor: p.dias[i] ?? '' })).map(({ i, valor }) => (
                           <td key={i} className={cn('p-0.5', claseColumna(findes[i]))}>
                             <div
                               className={cn(
@@ -153,7 +156,7 @@ export default function TablaHorario({ datos, lunes, hoy, resaltar }: Props) {
                       <td className="sticky left-0 z-10 bg-[#f3efe4] px-2 py-1 text-[10px] font-semibold text-brand-muted">
                         Trabajan
                       </td>
-                      {totales.map((t, i) => (
+                      {dias.map((i) => ({ i, t: totales[i] })).map(({ i, t }) => (
                         <td key={i} className={cn('px-1 py-1 text-center text-[10px] font-semibold text-brand-text', claseColumna(findes[i]))}>
                           {t.total}
                           {t.noche > 0 && <span className="text-brand-accent"> ({t.noche}N)</span>}

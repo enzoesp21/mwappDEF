@@ -18,6 +18,12 @@ import {
   validarEvento,
   type DatosEvento,
   type Evento,
+  cuandoSeTildo,
+  cuentaDeTildes,
+  llevaTildes,
+  tareasDeLaMesa,
+  type TareaMesa,
+  type Tilde,
 } from '@/lib/eventos'
 
 const mesa: DatosEvento = {
@@ -166,5 +172,40 @@ describe('la marquita del día en el editor de horarios', () => {
   test('una mesa sola', () => {
     assert.equal(marcaDelDia([ev({ id: 'm', tipo: 'mesa' })])?.texto, '1 mesa')
     assert.equal(marcaDelDia([ev({ id: 'm', tipo: 'mesa' })])?.ocupa, false)
+  })
+})
+
+describe('tildes de las mesas personalizadas', () => {
+  const tareas: TareaMesa[] = [
+    { clave: 'bebidas', orden: 2, tarea: 'Fiambres y stock de bebidas y vinos', encargado: 'Bruno', personas: ['bruno'] },
+    { clave: 'reserva', orden: 1, tarea: 'La reserva', encargado: 'Paz', personas: ['paz'] },
+    { clave: 'mercaderia', orden: 3, tarea: 'Pedido de lomos', encargado: 'Facu', personas: ['facu1', 'facu2'] },
+  ]
+  const tildes: Tilde[] = [
+    { eventoId: 'm1', tarea: 'reserva', hechoPor: 'paz', hechoEn: '2026-12-02T18:40:00Z' },
+    { eventoId: 'm2', tarea: 'bebidas', hechoPor: 'bruno', hechoEn: '2026-12-02T18:40:00Z' },
+  ]
+
+  test('en orden, con la tilde de esa mesa y cuál es la de quien mira', () => {
+    const estado = tareasDeLaMesa('m1', tareas, tildes, 'facu2')
+    assert.deepEqual(
+      estado.map((e) => [e.tarea.encargado, e.tilde !== null, e.esMia]),
+      [
+        ['Paz', true, false],
+        ['Bruno', false, false],
+        ['Facu', false, true],
+      ]
+    )
+  })
+
+  test('cuántas están listas', () => {
+    assert.deepEqual(cuentaDeTildes('m1', tareas, tildes), { listas: 1, total: 3 })
+    assert.deepEqual(cuentaDeTildes('m3', tareas, tildes), { listas: 0, total: 3 })
+  })
+
+  test('solo las mesas llevan tildes, y la hora es la de Argentina', () => {
+    assert.equal(llevaTildes({ tipo: 'mesa' }), true)
+    assert.equal(llevaTildes({ tipo: 'evento' }), false)
+    assert.equal(cuandoSeTildo('2026-12-02T18:40:00Z'), '2/12 15:40')
   })
 })

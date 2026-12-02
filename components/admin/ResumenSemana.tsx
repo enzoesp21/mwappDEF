@@ -7,6 +7,8 @@ interface Props {
   lunes: string
   totales: TotalDia[]
   findes: boolean[]
+  /** Desde qué día (0 = lunes): sin los que ya se armaron en la semana anterior. */
+  desde?: number
 }
 
 /**
@@ -14,7 +16,8 @@ interface Props {
  * almuerzo (de 12 a 15.30) y los que hacen noche. Quien figura en dos
  * sectores cuenta una vez.
  */
-export default function ResumenSemana({ lunes, totales, findes }: Props) {
+export default function ResumenSemana({ lunes, totales, findes, desde = 0 }: Props) {
+  const dias = totales.map((t, i) => ({ t, i })).slice(desde)
   const filas = [
     { etiqueta: 'Trabajan', icono: Users, valor: (t: TotalDia) => t.total, destacada: false },
     { etiqueta: 'Almuerzo', detalle: '12 a 15.30', icono: Sun, valor: (t: TotalDia) => t.almuerzo, destacada: true },
@@ -24,11 +27,11 @@ export default function ResumenSemana({ lunes, totales, findes }: Props) {
     <section className="bg-brand-card border border-brand-border rounded-xl overflow-hidden">
       <h2 className="px-3 pt-3 pb-2 text-xs font-semibold text-brand-text">Todo el personal, por día</h2>
       <div className="overflow-x-auto">
-        <table className="w-full text-xs border-collapse" style={{ minWidth: 120 + totales.length * 58 }}>
+        <table className="w-full text-xs border-collapse" style={{ minWidth: 120 + dias.length * 58 }}>
           <thead>
             <tr className="border-y border-brand-border">
               <th className="sticky left-0 z-10 bg-brand-card w-[120px]" />
-              {totales.map((_, i) => (
+              {dias.map(({ i }) => (
                 <th key={i} className={cn('font-semibold px-1 py-1.5 text-center', claseEncabezadoDia(findes[i]))}>
                   {nombreDiaCorto(i)} {numeroDeDia(lunes, i)}
                 </th>
@@ -50,7 +53,7 @@ export default function ResumenSemana({ lunes, totales, findes }: Props) {
                     {detalle && <span className="font-normal text-brand-muted">{detalle}</span>}
                   </span>
                 </td>
-                {totales.map((t, i) => (
+                {dias.map(({ t, i }) => (
                   <td
                     key={i}
                     className={cn(

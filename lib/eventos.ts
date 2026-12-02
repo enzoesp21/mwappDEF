@@ -251,3 +251,83 @@ export function salonesParaElegir(eventos: Evento[]): string[] {
   for (const e of eventos) if (e.salon.trim() && !lista.some((s) => mismoSalon(s, e.salon))) lista.push(e.salon)
   return lista
 }
+
+// ---------------------------------------------------------------------------
+// Tildes de las mesas personalizadas (Enzo, 02/12): cada uno marca que leyó la
+// mesa y sabe qué tiene que hacer (Paz la reserva, Bruno las bebidas...). Las
+// tareas y quién tilda cada una están en la base (eventos_tareas).
+// ---------------------------------------------------------------------------
+
+export interface TareaMesa {
+  clave: string
+  orden: number
+  /** "La reserva", "Fiambres y stock de bebidas y vinos"... */
+  tarea: string
+  /** Cómo se lo nombra: "Paz", "Facu". */
+  encargado: string
+  /** Los usuarios que la pueden tildar. */
+  personas: string[]
+}
+
+export interface Tilde {
+  eventoId: string
+  tarea: string
+  hechoPor: string
+  hechoEn: string
+}
+
+export function leerTarea(f: Record<string, unknown>): TareaMesa {
+  return {
+    clave: String(f.clave),
+    orden: Number(f.orden ?? 0),
+    tarea: String(f.tarea ?? ''),
+    encargado: String(f.encargado ?? ''),
+    personas: Array.isArray(f.personas) ? f.personas.map(String) : [],
+  }
+}
+
+export function leerTilde(f: Record<string, unknown>): Tilde {
+  return {
+    eventoId: String(f.evento_id),
+    tarea: String(f.tarea),
+    hechoPor: String(f.hecho_por),
+    hechoEn: String(f.hecho_en ?? ''),
+  }
+}
+
+/** Las tildes van solo en las mesas personalizadas, no en los eventos privados. */
+export const llevaTildes = (e: Pick<Evento, 'tipo'>) => e.tipo === 'mesa'
+
+export interface EstadoTarea {
+  tarea: TareaMesa
+  tilde: Tilde | null
+  /** Es de quien está mirando: la puede tildar. */
+  esMia: boolean
+}
+
+/** Cada tarea de una mesa, en orden, con su tilde si ya está. */
+export function tareasDeLaMesa(eventoId: string, tareas: TareaMesa[], tildes: Tilde[], userId: string): EstadoTarea[] {
+  return [...tareas]
+    .sort((a, b) => a.orden - b.orden)
+    .map((tarea) => ({
+      tarea,
+      tilde: tildes.find((t) => t.eventoId === eventoId && t.tarea === tarea.clave) ?? null,
+      esMia: tarea.personas.includes(userId),
+    }))
+}
+
+/** Cuántas tareas de una mesa ya están tildadas, de cuántas. */
+export function cuentaDeTildes(eventoId: string, tareas: TareaMesa[], tildes: Tilde[]): { listas: number; total: number } {
+  const claves = new Set(tareas.map((t) => t.clave))
+  const listas = new Set(tildes.filter((t) => t.eventoId === eventoId && claves.has(t.tarea)).map((t) => t.tarea)).size
+  return { listas, total: claves.size }
+}
+
+/** "2/12 15:40": cuándo se tildó, en hora de Argentina. */
+export function cuandoSeTildo(iso: string): string {
+  const ms = Date.parse(iso)
+  if (Number.isNaN(ms)) return ''
+  const d = new Date(ms - 3 * 60 * 60 * 1000)
+  const dos = (n: number) => String(n).padStart(2, '0')
+  return `${d.getUTCDate()}/${d.getUTCMonth() + 1} ${dos(d.getUTCHours())}:${dos(d.getUTCMinutes())}`
+}

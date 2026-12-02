@@ -50,6 +50,8 @@ interface AdminNavProps {
   pendingCorrections?: number
   /** Pedidos de horario sin responder, de esta semana en adelante. */
   pedidosHorario?: number
+  /** Mesas personalizadas en las que le falta tildar lo suyo. */
+  mesasSinTildar?: number
 }
 
 function PendingBadge({ count }: { count: number }) {
@@ -66,6 +68,7 @@ export default function AdminNav({
   pendingCount = 0,
   pendingCorrections = 0,
   pedidosHorario = 0,
+  mesasSinTildar = 0,
 }: AdminNavProps) {
   // Los pedidos de horario sin responder van en Horarios.
   const badgeFor = (href: string) =>
@@ -75,7 +78,9 @@ export default function AdminNav({
         ? pendingCorrections
         : href === '/admin/horarios'
           ? pedidosHorario
-          : 0
+          : href === '/admin/eventos'
+            ? mesasSinTildar
+            : 0
   const pathname = usePathname()
   const router = useRouter()
   const [mobileOpen, setMobileOpen] = useState(false)

@@ -13,6 +13,8 @@ interface Props {
   feriados?: number[]
   /** Los siete días: true si hay servicio de noche (sale de diasConNoche). */
   noches: boolean[]
+  /** Los primeros días que no van (ya están en la semana anterior): quedan en blanco. */
+  desde?: number
 }
 
 const DESCRIPCION: Record<string, string> = {
@@ -23,7 +25,7 @@ const DESCRIPCION: Record<string, string> = {
   vacio: 'Sin cargar',
 }
 
-export default function MiSemana({ lunes, filas, hoy, feriados = [], noches }: Props) {
+export default function MiSemana({ lunes, filas, hoy, feriados = [], noches, desde = 0 }: Props) {
   return (
     <section className="bg-brand-card border border-brand-accent/40 rounded-2xl overflow-hidden">
       <div className="flex items-center gap-2 px-4 py-3 bg-brand-accent/10 border-b border-brand-accent/20">
@@ -40,6 +42,9 @@ export default function MiSemana({ lunes, filas, hoy, feriados = [], noches }: P
           {/* Siete columnas: si hay días extra, caen abajo de su mismo día. */}
           <div className="grid grid-cols-7 gap-1">
             {persona.dias.map((valor, i) => {
+              // El lunes (y el martes) que ya está en la semana anterior: lugar vacío,
+              // para que cada día quede en su columna.
+              if (i < desde) return <div key={i} aria-hidden />
               const tipo = tipoCelda(valor)
               const esHoy = hoy === i
               const feriado = feriados.includes(i)

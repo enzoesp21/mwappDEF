@@ -4,7 +4,7 @@
 // en Propinas. Lo usan la pantalla y el Excel.
 
 import type { createClient } from '@/lib/supabase/server'
-import { sumarDias, type SectorHorario } from '@/lib/horarios'
+import { primerDia as primerDiaDeLaSemana, sumarDias, type DatosHorario, type SectorHorario } from '@/lib/horarios'
 import { traerCeldas } from '@/lib/planilla-datos'
 import { diasDelMes } from '@/lib/planilla-vista'
 import {
@@ -85,6 +85,7 @@ export async function leerPropinaGeneral(
   const semanas = (semanasRes.data ?? []).map((s) => ({
     week_start: s.week_start as string,
     sectores: ((s.data as { sectores?: SectorHorario[] } | null)?.sectores ?? []) as SectorHorario[],
+    diasQuitados: primerDiaDeLaSemana((s.data ?? { sectores: [] }) as DatosHorario),
   }))
   const empleados = (empleadosRes.data ?? []) as Record<string, unknown>[]
   const puestoDe = new Map((perfilesRes.data ?? []).map((p) => [p.id as string, (p.puesto as string | null) ?? null]))

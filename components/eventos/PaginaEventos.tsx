@@ -2,8 +2,8 @@ import Link from 'next/link'
 import { AlertCircle, ChevronRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { hoyEnArgentina, sumarDias } from '@/lib/horarios'
-import { leerMes, limitesDelMes, mesDe } from '@/lib/eventos'
-import { quienesVenEventos, traerEventos } from '@/lib/eventos-datos'
+import { leerMes, limitesDelMes, llevaTildes, mesDe } from '@/lib/eventos'
+import { quienesVenEventos, traerEventos, traerTildes } from '@/lib/eventos-datos'
 import CalendarioEventos from '@/components/eventos/CalendarioEventos'
 
 interface Props {
@@ -16,6 +16,10 @@ interface Props {
 /** Lo que comparten /admin/eventos y /dashboard/eventos: pide los datos y arma la pantalla. */
 export default async function PaginaEventos({ base, searchParams, esAdmin }: Props) {
   const supabase = await createClient()
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+  const userId = session?.user.id ?? ''
   const hoy = hoyEnArgentina()
   const mes = leerMes(searchParams.mes) ?? mesDe(hoy)
   const dia = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.dia ?? '') ? searchParams.dia! : null
@@ -27,6 +31,9 @@ export default async function PaginaEventos({ base, searchParams, esAdmin }: Pro
     esAdmin ? quienesVenEventos(supabase) : Promise.resolve([] as string[]),
   ])
   const error = delMes.error ?? proximos.error
+  // Quién ya leyó cada mesa personalizada (las del mes que se ve y las próximas).
+  const idsMesas = Array.from(new Set([...delMes.eventos, ...proximos.eventos].filter(llevaTildes).map((e) => e.id)))
+  const tildes = await traerTildes(supabase, idsMesas)
 
   return (
     <div className="max-w-2xl space-y-5">
@@ -53,6 +60,8 @@ export default async function PaginaEventos({ base, searchParams, esAdmin }: Pro
           eventos={delMes.eventos}
           proximos={proximos.eventos}
           autores={{ ...proximos.autores, ...delMes.autores }}
+          tildes={tildes}
+          userId={userId}
         />
       )}
 
