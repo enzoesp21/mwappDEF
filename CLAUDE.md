@@ -517,8 +517,11 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
   lista y las filas del PDF. Para mover a alguien se usa la RPC `plazas_mover`.
 - Cómo es la hoja (`HojaPlazas`), en milímetros:
   - logo y "Fecha de hoy";
-  - a la izquierda, Almuerzo (con los mozos) y Merienda;
-  - a la derecha, los dos Desayunos y la Cena;
+  - a la izquierda, Almuerzo (con los mozos) y Cena;
+  - a la derecha, los dos Desayunos y la Merienda. La Merienda y la Cena cambiaron de lugar
+    (Enzo, 04/12): la Merienda necesita más filas y la columna del Almuerzo va llena con los
+    mozos. Con los 21 mozos de hoy, la Merienda llega a 14 filas sin achicar nada y entra hasta 22;
+    antes, con 18 ya no entraba;
   - abajo, "Horas del día", con un recuadro por mozo (horas y firma) y los vacíos de más.
 - Siempre entra en una A4 (`armarHoja`, `lib/plazas.ts`, con pruebas):
   - todas las filas miden lo mismo, hasta 7 mm, y se achican si hay muchas;

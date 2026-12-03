@@ -20,7 +20,7 @@ interface Props {
   hoy: string
 }
 
-const ORDEN_FILAS: ClaveFilas[] = ['almuerzo', 'merienda', 'desayuno_8', 'desayuno_10', 'cena', 'horas']
+const ORDEN_FILAS: ClaveFilas[] = ['almuerzo', 'cena', 'desayuno_8', 'desayuno_10', 'merienda', 'horas']
 /** Cada cuánto se trae lo que cambiaron las otras cajeras. */
 const REFRESCO_MS = 15_000
 

@@ -14,13 +14,17 @@ export interface DefSeccion {
   columna: 'izquierda' | 'derecha'
 }
 
-/** Las secciones, en el orden y el lugar de la hoja de papel. */
+/**
+ * Las secciones, en el orden y el lugar de la hoja. La Merienda y la Cena
+ * cambiaron de lugar (Enzo, 04/12): la Merienda necesita más filas y la columna
+ * del Almuerzo ya va llena con los mozos; abajo de los desayunos hay lugar.
+ */
 export const SECCIONES: DefSeccion[] = [
   { clave: 'almuerzo', titulo: 'Almuerzo', conT: true, columna: 'izquierda' },
-  { clave: 'merienda', titulo: 'Merienda', conT: true, columna: 'izquierda' },
+  { clave: 'cena', titulo: 'Cena', conT: true, columna: 'izquierda' },
   { clave: 'desayuno_8', titulo: 'Desayuno (08:00hs a 10:00hs)', conT: false, columna: 'derecha' },
   { clave: 'desayuno_10', titulo: 'Desayuno (10:00hs a 11:00hs)', conT: false, columna: 'derecha' },
-  { clave: 'cena', titulo: 'Cena', conT: true, columna: 'derecha' },
+  { clave: 'merienda', titulo: 'Merienda', conT: true, columna: 'derecha' },
 ]
 
 /** Lo que dice cada contador en el editor. */

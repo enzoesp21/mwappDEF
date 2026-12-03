@@ -17,18 +17,19 @@ describe('qué va en cada lugar', () => {
     assert.deepEqual(almuerzo.filas, [...MOZOS, ''])
     assert.equal(h.recuadros.length, 19)
     assert.deepEqual(h.recuadros.slice(-3), [null, null, null])
-    assert.deepEqual(h.derecha.map((s) => [s.clave, s.filas.length]), [['desayuno_8', 5], ['desayuno_10', 8], ['cena', 8]])
+    assert.deepEqual(h.izquierda.map((s) => [s.clave, s.filas.length]), [['almuerzo', 17], ['cena', 8]])
+    assert.deepEqual(h.derecha.map((s) => [s.clave, s.filas.length]), [['desayuno_8', 5], ['desayuno_10', 8], ['merienda', 10]])
   })
 
   test('una sección en 0 no se imprime', () => {
     const h = armarHoja(MOZOS, { desayuno_10: 0 })
-    assert.deepEqual(h.derecha.map((s) => s.clave), ['desayuno_8', 'cena'])
+    assert.deepEqual(h.derecha.map((s) => s.clave), ['desayuno_8', 'merienda'])
   })
 
   test('un número de filas raro vuelve al de siempre', () => {
     const h = armarHoja(MOZOS, { cena: 99, merienda: -2 })
-    assert.equal(h.derecha.find((s) => s.clave === 'cena')!.filas.length, 8)
-    assert.equal(h.izquierda.find((s) => s.clave === 'merienda')!.filas.length, 10)
+    assert.equal(h.izquierda.find((s) => s.clave === 'cena')!.filas.length, 8)
+    assert.equal(h.derecha.find((s) => s.clave === 'merienda')!.filas.length, 10)
   })
 })
 
@@ -71,5 +72,17 @@ describe('nombres y fecha', () => {
 
   test('la fecha como en la hoja', () => {
     assert.equal(fechaDeLaHoja('2026-11-21'), 'sábado 21/11/2026')
+  })
+})
+
+describe('la merienda abajo de los desayunos (Enzo, 04/12)', () => {
+  // La lista de hoy: 21 mozos y las filas de la hoja guardada.
+  const HOY = Array.from({ length: 21 }, (_, i) => 'Mozo ' + (i + 1))
+  const FILAS = { desayuno_8: 5, desayuno_10: 8, merienda: 10, cena: 8, almuerzo: 2, horas: 3 }
+
+  test('hasta 14 filas de merienda no se achica nada, y con 20 todavía entra', () => {
+    const hoy = armarHoja(HOY, FILAS)
+    assert.equal(armarHoja(HOY, { ...FILAS, merienda: 14 }).filaMm, hoy.filaMm)
+    assert.equal(armarHoja(HOY, { ...FILAS, merienda: 20 }).noEntra, false)
   })
 })
