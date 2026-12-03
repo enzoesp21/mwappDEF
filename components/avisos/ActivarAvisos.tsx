@@ -10,6 +10,31 @@ interface Props {
   clavePublica: string | null
   /** Una vez activados, solo una línea (para el panel de inicio). */
   compacto?: boolean
+  /** De qué son los avisos: los pedidos de horario (encargados) o las mesas personalizadas. */
+  tema?: TemaAvisos
+}
+
+export type TemaAvisos = 'pedidos' | 'mesas'
+
+/** Lo que cambia según de qué son los avisos. El teléfono es el mismo para los dos. */
+const TEMAS: Record<TemaAvisos, { titulo: string; listo: string; compacto: string; apagados: string; activos: string; queLlega: string }> = {
+  pedidos: {
+    titulo: 'Avisos de pedidos al teléfono',
+    listo: 'Listo: los pedidos te van a llegar a este teléfono.',
+    compacto: 'Avisos de pedidos activados en este teléfono.',
+    apagados: 'Cuando alguien pida un cambio de horario, te llega al teléfono aunque tengas la app cerrada.',
+    activos: 'Cada pedido de cambio de horario te llega a este teléfono.',
+    queLlega: 'los pedidos',
+  },
+  mesas: {
+    titulo: 'Avisos de las mesas al teléfono',
+    listo: 'Listo: los avisos de las mesas te van a llegar a este teléfono.',
+    compacto: 'Avisos de las mesas activados en este teléfono.',
+    apagados:
+      '5 días antes de cada mesa personalizada te llega un aviso con lo tuyo, y la víspera si te falta tildar, aunque tengas la app cerrada.',
+    activos: 'Los avisos de las mesas (5 días antes y la víspera) te llegan a este teléfono.',
+    queLlega: 'los avisos de las mesas',
+  },
 }
 
 type Estado =
@@ -49,7 +74,8 @@ async function registro(): Promise<ServiceWorkerRegistration> {
  * Facu le llegue cada pedido). En iPhone solo andan con la app abierta desde el
  * ícono de la pantalla de inicio (iOS 16.4 o más nuevo).
  */
-export default function ActivarAvisos({ clavePublica, compacto = false }: Props) {
+export default function ActivarAvisos({ clavePublica, compacto = false, tema = 'pedidos' }: Props) {
+  const t = TEMAS[tema]
   const [estado, setEstado] = useState<Estado>('cargando')
   const [trabajando, setTrabajando] = useState(false)
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null)
@@ -101,7 +127,7 @@ export default function ActivarAvisos({ clavePublica, compacto = false }: Props)
         return
       }
       setEstado('activos')
-      setMensaje({ ok: true, texto: 'Listo: los pedidos te van a llegar a este teléfono.' })
+      setMensaje({ ok: true, texto: t.listo })
     } catch (e) {
       setMensaje({ ok: false, texto: 'No se pudieron activar: ' + (e instanceof Error ? e.message : String(e)) })
     } finally {
@@ -133,7 +159,7 @@ export default function ActivarAvisos({ clavePublica, compacto = false }: Props)
   async function probar() {
     setTrabajando(true)
     setMensaje(null)
-    const r = await probarAvisoAction()
+    const r = await probarAvisoAction(tema)
     setTrabajando(false)
     setMensaje(r.ok ? { ok: true, texto: r.mensaje ?? 'Listo.' } : { ok: false, texto: r.error })
   }
@@ -150,7 +176,7 @@ export default function ActivarAvisos({ clavePublica, compacto = false }: Props)
     return (
       <div className="flex items-center gap-2 text-xs text-brand-muted flex-wrap">
         <Check className="w-3.5 h-3.5 text-brand-success" />
-        <span>Avisos de pedidos activados en este teléfono.</span>
+        <span>{t.compacto}</span>
         <button type="button" onClick={probar} disabled={trabajando} className="font-semibold text-brand-accent hover:underline cursor-pointer disabled:opacity-50">
           {trabajando ? 'Mandando…' : 'Probar'}
         </button>
@@ -160,14 +186,14 @@ export default function ActivarAvisos({ clavePublica, compacto = false }: Props)
   }
 
   const textos: Record<Exclude<Estado, 'cargando'>, string> = {
-    'sin-claves': 'Todavía faltan las claves de los avisos en Vercel. Mientras tanto, los pedidos llegan a la campanita.',
+    'sin-claves': `Todavía faltan las claves de los avisos en Vercel. Mientras tanto, ${t.queLlega} llegan a la campanita.`,
     'abrir-desde-inicio':
       'En iPhone los avisos solo andan con la app abierta desde el ícono de la pantalla de inicio (no desde Safari). Abrila desde ahí y activalos.',
-    'sin-soporte': 'Este navegador no deja recibir avisos. Los pedidos igual te llegan a la campanita.',
+    'sin-soporte': `Este navegador no deja recibir avisos. ${t.queLlega.charAt(0).toUpperCase() + t.queLlega.slice(1)} igual te llegan a la campanita.`,
     denegado:
       'Los avisos están bloqueados para la app. Para activarlos: Ajustes del teléfono → Notificaciones → Waikiki → Permitir. Después volvé acá.',
-    apagados: 'Cuando alguien pida un cambio de horario, te llega al teléfono aunque tengas la app cerrada.',
-    activos: 'Cada pedido de cambio de horario te llega a este teléfono.',
+    apagados: t.apagados,
+    activos: t.activos,
   }
 
   return (
@@ -182,7 +208,7 @@ export default function ActivarAvisos({ clavePublica, compacto = false }: Props)
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-brand-text">
-            {estado === 'activos' ? 'Avisos activados en este teléfono' : 'Avisos de pedidos al teléfono'}
+            {estado === 'activos' ? 'Avisos activados en este teléfono' : t.titulo}
           </p>
           <p className="text-xs text-brand-muted leading-relaxed mt-0.5">{textos[estado]}</p>
         </div>

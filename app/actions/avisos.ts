@@ -36,7 +36,7 @@ export async function borrarSuscripcionAction(endpoint: string): Promise<Resulta
 }
 
 /** Manda un aviso de prueba a los teléfonos de quien lo toca. */
-export async function probarAvisoAction(): Promise<Resultado> {
+export async function probarAvisoAction(tema: 'pedidos' | 'mesas' = 'pedidos'): Promise<Resultado> {
   const supabase = await createClient()
   const {
     data: { session },
@@ -51,11 +51,22 @@ export async function probarAvisoAction(): Promise<Resultado> {
   if (error) return { ok: false, error: falta(error.message) ? FALTA_SQL : error.message }
   if (!data || data.length === 0) return { ok: false, error: 'Este usuario no tiene ningún teléfono con avisos activados.' }
 
-  const r = await enviarPush(data as SuscripcionPush[], {
-    titulo: 'Mirador Waikiki',
-    cuerpo: 'Aviso de prueba: así te van a llegar los pedidos de cambio de horario.',
-    url: '/admin/horarios/pedidos',
-  })
+  const { data: yo } = await supabase.from('profiles').select('role').eq('id', session.user.id).maybeSingle()
+  const esAdmin = yo?.role === 'admin'
+  const r = await enviarPush(
+    data as SuscripcionPush[],
+    tema === 'mesas'
+      ? {
+          titulo: 'Mesa personalizada',
+          cuerpo: 'Aviso de prueba: así te van a llegar las mesas, 5 días antes y la víspera.',
+          url: esAdmin ? '/admin/eventos' : '/dashboard/eventos',
+        }
+      : {
+          titulo: 'Mirador Waikiki',
+          cuerpo: 'Aviso de prueba: así te van a llegar los pedidos de cambio de horario.',
+          url: '/admin/horarios/pedidos',
+        }
+  )
   await borrarVencidas(supabase, r.vencidas)
   if (r.enviados === 0) return { ok: false, error: r.error ?? 'El teléfono ya no recibe avisos: activalos de nuevo.' }
   return { ok: true, mensaje: r.enviados === 1 ? 'Listo: te llegó a 1 teléfono.' : `Listo: te llegó a ${r.enviados} teléfonos.` }

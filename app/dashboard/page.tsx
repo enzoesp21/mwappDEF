@@ -13,6 +13,7 @@ import { armarCapacitaciones, vaEnInicio, type FilaRespuesta, type FilaResultado
 import { claveComida, comidasSinContestar } from '@/lib/comida'
 import { francosDeLaSemana } from '@/lib/comida-datos'
 import { misPropinas } from '@/lib/propinas-datos'
+import TarjetaPropinaDiaria from '@/components/propinas/TarjetaPropinaDiaria'
 import { fechaConDia, pesos } from '@/lib/propinas'
 import { datosNivel } from '@/lib/progresion'
 import { EN_BETA } from '@/lib/beta'
@@ -203,6 +204,9 @@ export default async function DashboardPage() {
         <p className="font-serif italic text-brand-text/80 text-lg mt-0.5">Que tengas un buen turno.</p>
       </div>
 
+      {/* Los mozos: su propina arriba de todo y que se note (Enzo, 02/12). */}
+      {veRepartoSalon && !cargaPropinas && <TarjetaPropinaDiaria propinas={propinas} hoy={hoy} />}
+
       {/* Lo primero que ven al entrar (Enzo, 06/11). */}
       {capacitacionesPendientes.map((c) => (
         <TarjetaCharla key={c.id} c={c} />
@@ -251,7 +255,8 @@ export default async function DashboardPage() {
         </Link>
       )}
 
-      {(cargaPropinas || ultimaPropina || veRepartoSalon) && (
+      {/* La de arriba ya la tienen los mozos: esta queda para las cajeras y el resto. */}
+      {(cargaPropinas || (ultimaPropina && !veRepartoSalon)) && (
         <Link
           href="/dashboard/propinas"
           className="flex items-center gap-3 bg-brand-card border border-brand-border rounded-2xl p-4 hover:border-brand-accent/50 transition-colors cursor-pointer"

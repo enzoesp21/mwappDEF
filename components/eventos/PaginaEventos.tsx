@@ -5,6 +5,7 @@ import { hoyEnArgentina, sumarDias } from '@/lib/horarios'
 import { leerMes, limitesDelMes, llevaTildes, mesDe } from '@/lib/eventos'
 import { quienesVenEventos, traerEventos, traerTildes } from '@/lib/eventos-datos'
 import CalendarioEventos from '@/components/eventos/CalendarioEventos'
+import ActivarAvisos from '@/components/avisos/ActivarAvisos'
 
 interface Props {
   base: '/admin/eventos' | '/dashboard/eventos'
@@ -34,6 +35,8 @@ export default async function PaginaEventos({ base, searchParams, esAdmin }: Pro
   // Quién ya leyó cada mesa personalizada (las del mes que se ve y las próximas).
   const idsMesas = Array.from(new Set([...delMes.eventos, ...proximos.eventos].filter(llevaTildes).map((e) => e.id)))
   const tildes = await traerTildes(supabase, idsMesas)
+  // Los que tienen una tarea en las mesas reciben los avisos (5 días antes y la víspera).
+  const tieneTarea = tildes.tareas.some((t) => t.personas.includes(userId))
 
   return (
     <div className="max-w-2xl space-y-5">
@@ -44,6 +47,10 @@ export default async function PaginaEventos({ base, searchParams, esAdmin }: Pro
           Mesas personalizadas y eventos privados, para saber cuándo tenemos el salón.
         </p>
       </div>
+
+      {tieneTarea && (
+        <ActivarAvisos tema="mesas" compacto clavePublica={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null} />
+      )}
 
       {error ? (
         <div className="flex items-start gap-2 bg-brand-error/10 border border-brand-error/30 rounded-2xl p-4 text-sm text-brand-error">

@@ -367,6 +367,18 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
   - Pantalla: en cada mesa, "¿Ya la leyeron?" (`TildesMesa`), "3/6" en Próximos y arriba
     "Te falta tildar". `mis_mesas_sin_tildar()` da el número rojo de Eventos en el menú de los
     encargados y el aviso en la tarjeta de Inicio. Sin el SQL, nada de esto aparece.
+- **Avisos de las mesas** (Enzo, 03/12: "que les llegue una notificación unos días antes a los
+  involucrados"; `add_avisos_mesas.sql`):
+  - Solo mesas personalizadas, a los de `eventos_tareas`. 5 días antes a todos ("Lo tuyo: …"); la
+    víspera solo a quien le falta tildar. Una mesa cargada con menos de 5 días avisa el día que se
+    carga (si falta más de un día).
+  - `avisar_mesas()` los pone en la campanita y los anota en `eventos_avisos` (nunca dos veces el
+    mismo; si cambia la fecha, avisa de nuevo). pg_cron `avisos-mesas` lo corre todos los días a
+    las 10:07 de Argentina y llama a `POST /api/avisos/mesas` con la clave de `planilla_config`,
+    que manda al teléfono con `avisos_mesas_para_push` (y borra los vencidos con
+    `avisos_push_vencida`). Sin las claves de Vercel, quedan en la campanita.
+  - Cada involucrado activa el teléfono en Eventos (`ActivarAvisos tema="mesas"`). Es la misma
+    suscripción que la de los pedidos: el teléfono es uno solo.
 - Lógica pura y pruebas en `lib/eventos.ts`; lo de la base en `lib/eventos-datos.ts`; acciones en
   `app/actions/eventos.ts`.
 
@@ -483,6 +495,11 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
   "Lucia") no entran solos. Lo cargado hasta el 10/11, nombres sueltos incluidos, lo vinculó
   `fix_vincular_mozos_nuevos.sql`, que también les puso el `profile_id` en la planilla.
 - Se guarda con la RPC `guardar_propinas` (todo el día en una operación, con versión).
+- **Propina diaria en Inicio** (Enzo, 02/12: "para los mozos la propina es muy importante", que
+  llame la atención): al puesto Mozos le aparece arriba de todo `TarjetaPropinaDiaria`, en verde
+  oscuro con el monto en dorado: su última propina (hoy, ayer o el día), las horas y el valor de la
+  hora (y el % si no es 100), y lo de esta semana y del mes. Lleva al reparto. La tarjeta chica de
+  propinas de más abajo queda para las cajeras y el resto.
 - Pantallas compartidas en `components/propinas/`, montadas en `/admin/propinas` y
   `/dashboard/propinas` (los admin no pueden entrar a `/dashboard`).
 
