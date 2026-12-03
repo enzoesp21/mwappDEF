@@ -57,6 +57,12 @@ export interface CargaPropinas {
   total: number
   general: number
   personas: PersonaPropina[]
+  /**
+   * Cuánto entró en efectivo y cuánto por transferencia (Enzo, 04/12). Si
+   * vienen, el total es la suma. null en los dos si la cajera puso el total solo.
+   */
+  efectivo?: number | null
+  transferencia?: number | null
 }
 
 /**
@@ -67,7 +73,7 @@ export interface CargaPropinas {
 export async function guardarPropinasAction(
   carga: CargaPropinas,
   version: string | null
-): Promise<Resultado<string>> {
+): Promise<Resultado<string> & { aviso?: string }> {
   const { supabase, session } = await requireCargador()
   if (!session) return { ok: false, error: 'No tenés permiso para cargar propinas.' }
 
@@ -77,6 +83,10 @@ export async function guardarPropinasAction(
 
   const error = validarCarga(carga.fecha, carga.total, carga.general, personas)
   if (error) return { ok: false, error }
+  const conMedios = carga.efectivo != null || carga.transferencia != null
+  if (conMedios && (carga.efectivo ?? 0) + (carga.transferencia ?? 0) !== carga.total) {
+    return { ok: false, error: 'El total tiene que ser el efectivo más la transferencia.' }
+  }
 
   // Para vincular cada nombre con su usuario y que esa persona vea lo suyo.
   const { data: usuarios, error: errorUsuarios } = await supabase
@@ -118,11 +128,27 @@ export async function guardarPropinasAction(
     }
   }
 
+  // Cuánto entró en efectivo y por transferencia (add_propinas_medios.sql). El
+  // día ya quedó guardado: si falta el SQL, se avisa sin hacerlo fallar.
+  let aviso: string | undefined
+  if (conMedios) {
+    const { error: errorMedios } = await supabase.rpc('guardar_medios_propina', {
+      p_fecha: carga.fecha,
+      p_efectivo: carga.efectivo ?? 0,
+      p_transferencia: carga.transferencia ?? 0,
+    })
+    if (errorMedios) {
+      aviso = /guardar_medios_propina|schema cache|does not exist/i.test(errorMedios.message)
+        ? 'El día se guardó, pero el efectivo y la transferencia no: falta correr supabase/add_propinas_medios.sql.'
+        : 'El día se guardó, pero el efectivo y la transferencia no: ' + errorMedios.message
+    }
+  }
+
   // De paso, las propinas de días anteriores de quien se registró después.
   await vincularPropinasSueltas(supabase, (usuarios ?? []) as { id: string; full_name: string }[])
 
   revalidarTodo(carga.fecha)
-  return { ok: true, value: nuevaVersion as string }
+  return { ok: true, value: nuevaVersion as string, aviso }
 }
 
 /**

@@ -70,6 +70,8 @@ export default async function PaginaDia({ base, userId, fecha }: Props) {
           esNuevo={esNuevo || sinCargar}
           total={dia?.dia?.total ?? null}
           general={dia?.dia?.general ?? null}
+          efectivo={dia?.dia?.efectivo ?? null}
+          transferencia={dia?.dia?.transferencia ?? null}
           personas={dia?.dia?.personas ?? plantillaNueva}
           version={dia?.dia?.version ?? null}
           usuarios={usuarios}

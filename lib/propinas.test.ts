@@ -3,7 +3,7 @@
 
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { vincularSueltas, GRUPOS, calcularReparto, textoReporte, validarCarga, type PersonaPropina } from '@/lib/propinas'
+import { vincularSueltas, GRUPOS, calcularReparto, repartirTransferencias, textoReporte, validarCarga, type PersonaPropina } from '@/lib/propinas'
 
 const persona = (nombre: string, grupo: PersonaPropina['grupo'], horas: number): PersonaPropina => ({
   nombre,
@@ -97,5 +97,36 @@ describe('propinas sueltas de quien se registró después', () => {
       usuarios
     )
     assert.deepEqual(r.get('u-brisa'), ['t2'])
+  })
+})
+
+describe('a quién transferirle (Enzo, 04/12)', () => {
+  const mozos = [
+    { nombre: 'Lucas', monto: 50000 },
+    { nombre: 'Brisa', monto: 55000 },
+    { nombre: 'Nico', monto: 40000 },
+    { nombre: 'Pame', monto: 30000 },
+    { nombre: 'Sin horas', monto: 0 },
+  ]
+
+  test('las menos transferencias: primero a los que más cobran, el último en parte', () => {
+    const { transferencias, sobra } = repartirTransferencias(mozos, 80000)
+    assert.deepEqual(transferencias, [
+      { indice: 1, nombre: 'Brisa', transferir: 55000, efectivo: 0 },
+      { indice: 0, nombre: 'Lucas', transferir: 25000, efectivo: 25000 },
+    ])
+    assert.equal(sobra, 0)
+  })
+
+  test('si entra en uno solo, una sola transferencia', () => {
+    const { transferencias } = repartirTransferencias(mozos, 30000)
+    assert.deepEqual(transferencias, [{ indice: 1, nombre: 'Brisa', transferir: 30000, efectivo: 25000 }])
+  })
+
+  test('sin transferencia, nada; si es más que todo lo de los mozos, avisa lo que sobra', () => {
+    assert.deepEqual(repartirTransferencias(mozos, 0), { transferencias: [], sobra: 0 })
+    const r = repartirTransferencias(mozos, 200000)
+    assert.equal(r.transferencias.length, 4)
+    assert.equal(r.sobra, 25000)
   })
 })

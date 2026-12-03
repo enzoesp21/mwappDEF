@@ -22,9 +22,11 @@ import { EN_BETA } from '@/lib/beta'
 import {
   GRUPOS,
   PAGOS,
+  TRANSFERENCIAS_IDEAL,
   calcularReparto,
   fechaConDia,
   pesos,
+  repartirTransferencias,
   textoReporte,
   vincularUsuario,
   type Grupo,
@@ -63,6 +65,9 @@ interface Props {
   esNuevo: boolean
   total: number | null
   general: number | null
+  /** Cuánto entró en efectivo y por transferencia (null en los días de antes). */
+  efectivo?: number | null
+  transferencia?: number | null
   personas: PersonaPropina[]
   version: string | null
   usuarios: { id: string; full_name: string }[]
@@ -177,6 +182,9 @@ export default function EditorPropinas(props: Props) {
   const router = useRouter()
   const [fecha, setFecha] = useState(props.fecha)
   const [total, setTotal] = useState(props.total ? String(props.total) : '')
+  // Efectivo y transferencia (Enzo, 04/12): si se completa alguno, el total es la suma.
+  const [enEfectivo, setEnEfectivo] = useState(props.efectivo != null ? String(props.efectivo) : '')
+  const [enTransferencia, setEnTransferencia] = useState(props.transferencia != null ? String(props.transferencia) : '')
   const [general, setGeneral] = useState(props.general ? String(props.general) : '')
   const usuarioDe = (nombre: string) => (nombre.trim() ? vincularUsuario(nombre, props.usuarios) : null)
   // El grupo de cada uno: el de su nivel de Progresión o el que configuró un encargado.
@@ -263,13 +271,46 @@ export default function EditorPropinas(props: Props) {
   })
 
   const personas = useMemo(() => filas.map(aPersona), [filas])
-  const totalN = aPesos(total)
+  const conMedios = enEfectivo.trim() !== '' || enTransferencia.trim() !== ''
+  const efectivoN = aPesos(enEfectivo)
+  const transferenciaN = aPesos(enTransferencia)
+  const totalN = conMedios ? efectivoN + transferenciaN : aPesos(total)
   const generalN = aPesos(general)
   const reparto = useMemo(() => calcularReparto(totalN, generalN, personas), [totalN, generalN, personas])
   const conHoras = personas.filter((p) => p.horas > 0).length
 
   // Qué se guardó por última vez, para saber si hay cambios sin guardar.
-  const foto = JSON.stringify({ fecha, totalN, generalN, personas: personas.filter((p) => p.horas > 0) })
+  const foto = JSON.stringify({
+    fecha,
+    totalN,
+    generalN,
+    medios: conMedios ? [efectivoN, transferenciaN] : null,
+    personas: personas.filter((p) => p.horas > 0),
+  })
+
+  // A quién transferirle: las menos transferencias posibles (Enzo, 04/12).
+  const sugerencia = useMemo(
+    () =>
+      repartirTransferencias(
+        personas.map((p, i) => ({ nombre: p.nombre.trim(), monto: p.horas > 0 && p.nombre.trim() ? reparto.montos[i] : 0 })),
+        transferenciaN
+      ),
+    [personas, reparto, transferenciaN]
+  )
+
+  /** Pone el pago de cada uno como dice la sugerencia: transferencia, parte y parte, o efectivo. */
+  function aplicarTransferencias() {
+    const porIndice = new Map(sugerencia.transferencias.map((t) => [t.indice, t]))
+    setFilas((prev) =>
+      prev.map((f, i) => {
+        if (!(aHoras(f.horas) > 0) || !f.nombre.trim()) return f
+        const t = porIndice.get(i)
+        if (!t) return { ...f, pago: 'ef', efectivo: '' }
+        return t.efectivo > 0 ? { ...f, pago: 'tr_ef', efectivo: String(t.efectivo) } : { ...f, pago: 'tr', efectivo: '' }
+      })
+    )
+    setError(null)
+  }
   const [guardado, setGuardado] = useState(props.esNuevo ? '' : foto)
   const sinGuardar = foto !== guardado
 
@@ -415,7 +456,14 @@ export default function EditorPropinas(props: Props) {
     setGuardando(true)
     setError(null)
     const res = await guardarPropinasAction(
-      { fecha, total: totalN, general: generalN, personas },
+      {
+        fecha,
+        total: totalN,
+        general: generalN,
+        personas,
+        efectivo: conMedios ? efectivoN : null,
+        transferencia: conMedios ? transferenciaN : null,
+      },
       props.esNuevo ? null : version
     )
     setGuardando(false)
@@ -423,6 +471,7 @@ export default function EditorPropinas(props: Props) {
       setError(res.error)
       return
     }
+    if (res.aviso) setError(res.aviso)
     setGuardado(foto)
     if (props.esNuevo) {
       router.replace(props.base + '/' + fecha)
@@ -654,17 +703,48 @@ export default function EditorPropinas(props: Props) {
         )}
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
-            <span className="text-xs text-brand-muted">Propina total</span>
+            <span className="text-xs text-brand-muted">Propina en efectivo</span>
             <input
               type="text"
               inputMode="numeric"
-              value={total}
+              value={enEfectivo}
+              onChange={(e) => {
+                setEnEfectivo(e.target.value)
+                setError(null)
+              }}
+              placeholder="Ej: 180000"
+              className={cn(inputBase, 'mt-1')}
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs text-brand-muted">Propina en transferencia</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={enTransferencia}
+              onChange={(e) => {
+                setEnTransferencia(e.target.value)
+                setError(null)
+              }}
+              placeholder="Ej: 97850"
+              className={cn(inputBase, 'mt-1')}
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs text-brand-muted">
+              Propina total{conMedios && <span className="text-brand-accent font-semibold"> · la suma</span>}
+            </span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={conMedios ? String(totalN) : total}
+              readOnly={conMedios}
               onChange={(e) => {
                 setTotal(e.target.value)
                 setError(null)
               }}
               placeholder="Ej: 277850"
-              className={cn(inputBase, 'mt-1')}
+              className={cn(inputBase, 'mt-1', conMedios && 'bg-brand-accent/5 font-semibold text-brand-accent')}
             />
           </label>
           <label className="block">
@@ -682,6 +762,13 @@ export default function EditorPropinas(props: Props) {
             />
           </label>
         </div>
+
+        {conMedios && generalN > efectivoN && (
+          <p className="flex items-start gap-1.5 text-xs text-amber-800">
+            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+            La General sale del efectivo, y el efectivo no alcanza: falta {pesos(generalN - efectivoN)}.
+          </p>
+        )}
 
         <div className="grid grid-cols-3 gap-2 pt-1">
           <Dato etiqueta="Salón" valor={pesos(reparto.salon)} />
@@ -878,6 +965,54 @@ export default function EditorPropinas(props: Props) {
           )}
         </div>
       </section>
+
+      {transferenciaN > 0 && sugerencia.transferencias.length > 0 && (
+        <section className="bg-brand-card border border-brand-accent/40 rounded-2xl p-4 space-y-3">
+          <div>
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-brand-text">
+              <Send className="w-4 h-4 text-brand-accent" />
+              A quién transferirle
+            </h2>
+            <p className="text-xs text-brand-muted mt-0.5 leading-relaxed">
+              Los {pesos(transferenciaN)} de la transferencia, en {sugerencia.transferencias.length}{' '}
+              {sugerencia.transferencias.length === 1 ? 'transferencia' : 'transferencias'}. Los demás cobran en efectivo.
+            </p>
+          </div>
+          <ul className="divide-y divide-brand-border/60 rounded-xl border border-brand-border overflow-hidden">
+            {sugerencia.transferencias.map((t) => (
+              <li key={t.indice} className="flex items-center gap-3 px-3 py-2.5">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-brand-text truncate">{t.nombre}</p>
+                  <p className="text-[11px] text-brand-muted">
+                    {t.efectivo > 0 ? `y ${pesos(t.efectivo)} en efectivo` : 'todo por transferencia'}
+                  </p>
+                </div>
+                <p className="text-base font-semibold text-brand-accent tabular-nums">{pesos(t.transferir)}</p>
+              </li>
+            ))}
+          </ul>
+          {sugerencia.transferencias.length > TRANSFERENCIAS_IDEAL && (
+            <p className="flex items-start gap-1.5 text-xs text-amber-800">
+              <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+              Con lo que entró por transferencia hacen falta {sugerencia.transferencias.length}: no alcanza con menos.
+            </p>
+          )}
+          {sugerencia.sobra > 0 && (
+            <p className="flex items-start gap-1.5 text-xs text-brand-error">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              La transferencia es más que lo de todos los mozos: sobran {pesos(sugerencia.sobra)}. Revisá los números.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={aplicarTransferencias}
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-brand-accent text-brand-accent text-sm font-semibold hover:bg-brand-accent/5 cursor-pointer min-h-[44px]"
+          >
+            <Check className="w-4 h-4" />
+            Poner así los pagos en la lista
+          </button>
+        </section>
+      )}
 
       {error && (
         <div className="flex items-start gap-2 text-sm text-brand-error bg-brand-error/10 border border-brand-error/30 rounded-xl px-3 py-2.5">

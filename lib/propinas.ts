@@ -235,3 +235,49 @@ export function validarCarga(
   }
   return null
 }
+
+export interface TransferenciaSugerida {
+  /** La posición de la persona en la lista. */
+  indice: number
+  nombre: string
+  /** Lo que se le transfiere. */
+  transferir: number
+  /** Lo que le queda para darle en efectivo (0 si va todo por transferencia). */
+  efectivo: number
+}
+
+/**
+ * A quién transferirle la plata que entró por transferencia (Enzo, 04/12: "las
+ * menos posibles, 2 o 3 máximo, no repartir todas las transferencias"). La
+ * General sale del efectivo, así que toda la transferencia va a los mozos.
+ *
+ * Se elige a los que más cobran, de mayor a menor, hasta cubrir la
+ * transferencia: así son las menos transferencias posibles. El último recibe
+ * por transferencia solo lo que falta y el resto en efectivo. Todos los demás
+ * cobran en efectivo. `sobra`: lo que no se puede transferir porque es más que
+ * lo de todos los mozos juntos.
+ */
+export function repartirTransferencias(
+  personas: { nombre: string; monto: number }[],
+  transferencia: number
+): { transferencias: TransferenciaSugerida[]; sobra: number } {
+  const pendiente = Math.max(0, Math.round(transferencia))
+  if (pendiente === 0) return { transferencias: [], sobra: 0 }
+  const candidatos = personas
+    .map((p, indice) => ({ ...p, indice }))
+    .filter((p) => p.monto > 0)
+    .sort((a, b) => b.monto - a.monto || a.indice - b.indice)
+
+  const transferencias: TransferenciaSugerida[] = []
+  let falta = pendiente
+  for (const p of candidatos) {
+    if (falta <= 0) break
+    const transferir = Math.min(p.monto, falta)
+    transferencias.push({ indice: p.indice, nombre: p.nombre, transferir, efectivo: p.monto - transferir })
+    falta -= transferir
+  }
+  return { transferencias, sobra: falta }
+}
+
+/** Como mucho estas transferencias "está bien"; con más, se avisa. */
+export const TRANSFERENCIAS_IDEAL = 3

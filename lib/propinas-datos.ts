@@ -22,6 +22,9 @@ export interface DiaCompleto {
   fecha: string
   total: number
   general: number
+  /** Cuánto entró en efectivo y por transferencia; null en los días de antes. */
+  efectivo?: number | null
+  transferencia?: number | null
   version: string
   personas: (PersonaPropina & { user_id: string | null; monto: number })[]
 }
@@ -104,11 +107,8 @@ export async function cargarDia(
   supabase: Supabase,
   fecha: string
 ): Promise<{ dia: DiaCompleto | null; error: string | null }> {
-  const { data: dia, error } = await supabase
-    .from('tip_days')
-    .select('id, fecha, total, general, updated_at')
-    .eq('fecha', fecha)
-    .maybeSingle()
+  // '*' y no columnas sueltas: efectivo y transferencia son más nuevas (add_propinas_medios.sql).
+  const { data: dia, error } = await supabase.from('tip_days').select('*').eq('fecha', fecha).maybeSingle()
   if (error) return { dia: null, error: error.message }
   if (!dia) return { dia: null, error: null }
 
@@ -124,6 +124,8 @@ export async function cargarDia(
       fecha: dia.fecha as string,
       total: dia.total as number,
       general: dia.general as number,
+      efectivo: typeof dia.efectivo === 'number' ? dia.efectivo : null,
+      transferencia: typeof dia.transferencia === 'number' ? dia.transferencia : null,
       // Tal cual viene de la base: pasarla por Date perdería los microsegundos.
       version: dia.updated_at as string,
       personas: (filas ?? []).map((f) => ({

@@ -507,6 +507,17 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
   "Lucia") no entran solos. Lo cargado hasta el 10/11, nombres sueltos incluidos, lo vinculó
   `fix_vincular_mozos_nuevos.sql`, que también les puso el `profile_id` en la planilla.
 - Se guarda con la RPC `guardar_propinas` (todo el día en una operación, con versión).
+- **Efectivo y transferencia** (Enzo, 04/12): la cajera pone "Propina en efectivo" y "Propina en
+  transferencia" y el total es la suma (si deja los dos vacíos, escribe el total como antes). La
+  General sale del efectivo (lo eligió Enzo): toda la transferencia va a los mozos.
+  - "A quién transferirle" (`repartirTransferencias`, `lib/propinas.ts`, con pruebas): los que más
+    cobran, de mayor a menor, hasta cubrir la transferencia, así son las menos transferencias; el
+    último recibe por transferencia solo lo que falta y el resto en efectivo. Con más de 3
+    (`TRANSFERENCIAS_IDEAL`) avisa. "Poner así los pagos en la lista" deja TR, TR + EF (con el
+    efectivo) o EF a cada uno.
+  - Los dos números se guardan en `tip_days.efectivo` y `tip_days.transferencia` con
+    `guardar_medios_propina` (`add_propinas_medios.sql`), después de `guardar_propinas` y sin
+    cambiar la versión. Sin el SQL, el día se guarda igual y avisa.
 - **Propina diaria en Inicio** (Enzo, 02/12: "para los mozos la propina es muy importante", que
   llame la atención): al puesto Mozos le aparece arriba de todo `TarjetaPropinaDiaria`, en verde
   oscuro con el monto en dorado: su última propina (hoy, ayer o el día), las horas y el valor de la
