@@ -11,7 +11,10 @@ import { currentPeriod } from '@/lib/month-utils'
 import EmployeeOfMonthCard from '@/components/EmployeeOfMonthCard'
 import { armarCapacitaciones, vaEnInicio, type FilaRespuesta, type FilaResultadoCapacitacion } from '@/lib/capacitaciones'
 import { claveComida, comidasSinContestar } from '@/lib/comida'
-import { francosDeLaSemana } from '@/lib/comida-datos'
+import { francosDeLaSemana, traerComidaDeHoy } from '@/lib/comida-datos'
+import { cuentaDeHoy } from '@/lib/comida-cocina'
+import { desdeParaPedir, horaArgentina } from '@/lib/fichadas'
+import TarjetaCocinaHoy from '@/components/TarjetaCocinaHoy'
 import { misPropinas } from '@/lib/propinas-datos'
 import TarjetaPropinaDiaria from '@/components/propinas/TarjetaPropinaDiaria'
 import { fechaConDia, pesos } from '@/lib/propinas'
@@ -83,6 +86,7 @@ export default async function DashboardPage() {
     francos,
     eventosSemana,
     sinTildar,
+    comidaDeHoy,
   ] = await Promise.all([
     (enPrueba ? consultaGuias.eq('is_primary', true) : consultaGuias)
       // La guía principal va siempre primera, sin importar cuándo se creó.
@@ -127,7 +131,13 @@ export default async function DashboardPage() {
     veEventos ? traerEventos(supabase, hoy, sumarDias(hoy, 6)) : Promise.resolve(null),
     // Las mesas personalizadas en las que le falta tildar lo suyo (Paz, Bruno, Nahue, Luciano).
     veEventos ? misMesasSinTildar(supabase) : Promise.resolve([]),
+    // La cocina: cuántos comen hoy (Enzo, 04/12). Sin el SQL, no aparece.
+    profile.puesto === 'Cocina' ? traerComidaDeHoy(supabase) : Promise.resolve(null),
   ])
+  const ahora = Date.now()
+  const cocinaHoy = comidaDeHoy
+    ? { ...cuentaDeHoy(comidaDeHoy.comensales, ahora, desdeParaPedir(ahora)), error: comidaDeHoy.error }
+    : null
 
   // Tu progreso: las guías de tu puesto. Las capacitaciones para todo el
   // personal no son guías y no cuentan (tienen puestos = {todos}).
@@ -203,6 +213,16 @@ export default async function DashboardPage() {
         </h1>
         <p className="font-serif italic text-brand-text/80 text-lg mt-0.5">Que tengas un buen turno.</p>
       </div>
+
+      {/* La cocina: cuántos comen hoy, arriba de todo (Enzo, 04/12). */}
+      {cocinaHoy && (
+        <TarjetaCocinaHoy
+          almuerzo={cocinaHoy.almuerzo}
+          cena={cocinaHoy.cena}
+          error={cocinaHoy.error}
+          hora={horaArgentina(new Date(ahora).toISOString())}
+        />
+      )}
 
       {/* Los mozos: su propina arriba de todo y que se note (Enzo, 02/12). */}
       {veRepartoSalon && !cargaPropinas && <TarjetaPropinaDiaria propinas={propinas} hoy={hoy} />}

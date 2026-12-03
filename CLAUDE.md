@@ -385,16 +385,28 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
 ## Comida del personal
 
 - Cada uno elige, para la semana que viene, el menú de cada comida: almuerzo todos los días y
-  cena viernes y sábado (`getNextWeekDates`, `lib/meals-utils.ts`). Cierra el domingo a las 21.
+  cena viernes y sábado (`getNextWeekDates`, `lib/meals-utils.ts`). **Se anota solo el sábado y el
+  domingo hasta las 21** (`inscripcionAbierta`; Enzo, 04/12). El resto de la semana se ve y no se
+  cambia. El sábado a las 10:07 y el domingo a las 17:07 les llega a la campanita a los que todavía
+  no se anotaron (`avisar_comida()`, pg_cron, `add_comida_cocina.sql`).
 - **"No vengo"** (`preference = 'no'`, `add_comida_no_vengo.sql`; Enzo, 06/11: "no todos
   están en todos los horarios") cuenta como contestada y no le suma a la cocina. En
   `/admin/comida` va aparte, en "No vienen".
-- Los días de franco del horario publicado de esa semana se muestran solos como "No vengo",
-  sin guardar nada, y se pueden cambiar (`francosDeLaSemana`, `lib/comida-datos.ts`).
+- Los días de franco del horario publicado de esa semana quedan como "No vengo" y **no se pueden
+  cambiar** (Enzo, 04/12: "si el miércoles no viene, que no pueda elegir"); la acción también lo
+  frena (`francosDeLaSemana`, `lib/comida-datos.ts`). No se guarda nada: el horario manda. Lo que
+  alguien eligió antes de que se publicara el horario queda como estaba.
   - Franco es "X", "VAC", "LIC" o "M9" en todas sus filas. Una celda vacía se sigue
     preguntando.
   - Si el horario no está publicado o no se lo encuentra, se pregunta todo: nunca se le saca
     un plato a nadie.
+- **La cocina ve cuántos comen hoy** (Enzo, 04/12; puesto Cocina, arriba de todo en Inicio,
+  `TarjetaCocinaHoy`): platos del almuerzo y de la cena por menú, sin "No vengo" ni "Me lo traigo"
+  (esos van aparte). En la cena no cuenta quien ya se fue (fichadas leídas con `leerFichadas`, sin
+  creerle a la tecla), salvo que el horario publicado de hoy diga que vuelve a la noche ("11C" un día
+  con noche o "+ NOCHE"). Datos con la RPC `comida_de_hoy()` (solo Cocina y admin; sin nombres, una
+  clave por persona) y la cuenta pura en `lib/comida-cocina.ts`, con pruebas. Las fichadas y el
+  horario salen del vínculo de la planilla: quien no está vinculado cuenta siempre.
 - "Te faltan elegir N comidas" en Inicio cuenta solo las que no contestó ni son franco
   (`comidasSinContestar`, `lib/comida.ts`, con pruebas). Guardar revalida Inicio.
 
@@ -500,6 +512,11 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
   oscuro con el monto en dorado: su última propina (hoy, ayer o el día), las horas y el valor de la
   hora (y el % si no es 100), y lo de esta semana y del mes. Lleva al reparto. La tarjeta chica de
   propinas de más abajo queda para las cajeras y el resto.
+- **Lo que ven los mozos en Propinas** (Enzo, 04/12: "que sientan placer al verlo"): `MisPropinas`
+  arriba, en el mismo verde con dorado que la tarjeta de Inicio, con el mes grande, el promedio por
+  día, el mes anterior y barras de los últimos 14 días; después día por día agrupado por mes, con
+  "Tu mejor día". El reparto del día (`VistaDia`): lo que salió la hora grande, "Te tocó" y cada
+  grupo con su valor de la hora. En la lista de días, "La hora" a la derecha.
 - Pantallas compartidas en `components/propinas/`, montadas en `/admin/propinas` y
   `/dashboard/propinas` (los admin no pueden entrar a `/dashboard`).
 

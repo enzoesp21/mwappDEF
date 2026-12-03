@@ -81,13 +81,12 @@ export default async function PaginaPropinas({ base, userId }: Props) {
         </>
       ) : (
         <>
-          <section className="space-y-3">
-            {veTodas && <h2 className="text-sm font-semibold text-brand-text">Tus propinas</h2>}
-            <MisPropinas propinas={mias.propinas} mes={mes} />
-          </section>
+          <MisPropinas propinas={mias.propinas} mes={mes} />
           {lista && (
-            <section className="space-y-3">
-              <h2 className="text-sm font-semibold text-brand-text">Reparto de cada día</h2>
+            <section className="space-y-2">
+              <h2 className="px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-muted">
+                El reparto de cada día
+              </h2>
               <ListaDias base={base} dias={lista.dias} puedeCargar={false} />
             </section>
           )}

@@ -48,16 +48,24 @@ export function formatWeekLabel(dateStr: string): string {
   return date.toLocaleDateString('es-AR', opts) + ' al ' + end.toLocaleDateString('es-AR', opts)
 }
 
-// Cierre de inscripción para la semana siguiente.
-// Único lugar donde se define: día de la semana (0 = domingo) y hora.
-const CUTOFF_DAY = 0
+// Cuándo se anotan para la semana siguiente: el sábado y el domingo hasta las
+// 21 (Enzo, 04/12: "todos los sábados y domingos el personal tenga que
+// anotarse"). El resto de la semana se ve, pero no se cambia. Único lugar
+// donde se define.
 const CUTOFF_HOUR = 21
 
 export const SIGNUP_CUTOFF_LABEL = 'el domingo a las 21hs'
+export const SIGNUP_WINDOW_LABEL = 'el sábado y el domingo hasta las 21hs'
+
+/** Si se pueden anotar a esa hora (en milisegundos): el sábado entero y el domingo antes de las 21. */
+export function inscripcionAbierta(ahora: number): boolean {
+  const ba = new Date(ahora - 3 * 60 * 60 * 1000)
+  const dia = ba.getUTCDay()
+  return dia === 6 || (dia === 0 && ba.getUTCHours() < CUTOFF_HOUR)
+}
 
 export function isSignupOpen(): boolean {
-  const ba = nowInBuenosAires()
-  return !(ba.getUTCDay() === CUTOFF_DAY && ba.getUTCHours() >= CUTOFF_HOUR)
+  return inscripcionAbierta(Date.now())
 }
 
 export function isValidPreference(value: string): value is MealPreference {

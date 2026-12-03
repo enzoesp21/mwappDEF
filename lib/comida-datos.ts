@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { buscarPersona, primerDia, sumarDias, validarDatos, type DatosHorario } from '@/lib/horarios'
 import { misNombresDeHorario } from '@/lib/horarios-datos'
 import { francosSegunHorario } from '@/lib/comida'
+import { leerComensal, type ComensalHoy } from '@/lib/comida-cocina'
 import type { WeekDay } from '@/lib/meals-utils'
 
 /**
@@ -40,4 +41,19 @@ export async function francosDeLaSemana(
   const anterior =
     previa && validarDatos(previa.data) ? { datos: previa.data as DatosHorario, filas: filasDe(previa.data as DatosHorario) } : null
   return francosSegunHorario(datos, filasDe(datos), semana, anterior)
+}
+
+/**
+ * Lo de hoy para la cocina (RPC comida_de_hoy, add_comida_cocina.sql): una
+ * fila por comida anotada, sin nombres. null si todavía no se corrió el SQL.
+ */
+export async function traerComidaDeHoy(
+  supabase: SupabaseClient
+): Promise<{ comensales: ComensalHoy[]; error: string | null } | null> {
+  const { data, error } = await supabase.rpc('comida_de_hoy')
+  if (error) {
+    if (/comida_de_hoy/i.test(error.message) && /does not exist|schema cache|could not find/i.test(error.message)) return null
+    return { comensales: [], error: error.message }
+  }
+  return { comensales: ((data ?? []) as Record<string, unknown>[]).map(leerComensal), error: null }
 }

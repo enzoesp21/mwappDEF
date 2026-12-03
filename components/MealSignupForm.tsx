@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { Utensils, Leaf, Sprout, Wheat, ShoppingBag, CalendarX, Check, Lock, AlertCircle, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { saveMealSignupsAction, type MealChange } from '@/app/actions/meals'
-import { SIGNUP_CUTOFF_LABEL } from '@/lib/meals-utils'
+import { SIGNUP_WINDOW_LABEL } from '@/lib/meals-utils'
 import type { MenuDia } from '@/lib/menu-semanal'
 
 const PREFS = [
@@ -33,8 +33,9 @@ interface Props {
   /** Qué se cocina cada día, para elegir sabiendo. */
   menu: Record<string, MenuDia>
   /**
-   * Sus días de franco según el horario publicado: se muestran como "No
-   * vengo" sin tener que tocarlos (no se guarda nada), y se pueden cambiar.
+   * Sus días de franco según el horario publicado: quedan como "No vengo" y no
+   * se pueden cambiar (Enzo, 04/12: "si el miércoles no viene, que no pueda
+   * elegir"). No se guarda nada: el horario manda.
    */
   francos?: string[]
 }
@@ -68,8 +69,9 @@ export default function MealSignupForm({ weekDays, signups, isOpen, menu, franco
 
   const dirtyKeys = useMemo(() => {
     const keys = new Set([...Object.keys(saved), ...Object.keys(draft)])
-    return Array.from(keys).filter((k) => (saved[k] ?? '') !== (draft[k] ?? ''))
-  }, [saved, draft])
+    // Los francos no se mandan: el horario manda.
+    return Array.from(keys).filter((k) => (saved[k] ?? '') !== (draft[k] ?? '') && !esFranco.has(k.split('|')[0]))
+  }, [saved, draft, esFranco])
 
   // Las que todavía no contestó (ni eligió ni son franco), con lo que tiene sin guardar.
   const faltan = weekDays.reduce(
@@ -78,7 +80,7 @@ export default function MealSignupForm({ weekDays, signups, isOpen, menu, franco
   )
 
   function pick(date: string, meal: string, pref: Pref) {
-    if (!isOpen || saving) return
+    if (!isOpen || saving || esFranco.has(date)) return
     setError(null)
     setJustSaved(false)
     const k = slotKey(date, meal)
@@ -122,8 +124,8 @@ export default function MealSignupForm({ weekDays, signups, isOpen, menu, franco
         <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800">
           <Lock className="w-4 h-4 flex-shrink-0 mt-0.5" />
           <span>
-            Las inscripciones cerraron {SIGNUP_CUTOFF_LABEL}. Vas a poder anotarte para la semana
-            siguiente a partir del lunes.
+            La comida de la semana que viene se elige {SIGNUP_WINDOW_LABEL}. Ahora la podés mirar,
+            pero no cambiar.
           </span>
         </div>
       )}
@@ -134,16 +136,18 @@ export default function MealSignupForm({ weekDays, signups, isOpen, menu, franco
             <span className="font-semibold text-brand-text">{day.dayName}</span>
             <span className="text-xs text-brand-muted">{fmtDate(day.date)}</span>
             {esFranco.has(day.date) && (
-              <span className="text-[10px] font-medium text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded-full">
-                Franco según el horario
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded-full">
+                <Lock className="w-3 h-3" />
+                Franco según el horario: ese día no venís
               </span>
             )}
           </div>
 
           {day.meals.map((meal) => {
             const k = slotKey(day.date, meal)
-            // Sin elegir, un día de franco se muestra como "No vengo".
-            const selected = (draft[k] ?? (esFranco.has(day.date) ? 'no' : undefined)) as Pref | undefined
+            // Un día de franco es "No vengo", sin vuelta: lo dice el horario.
+            const franco = esFranco.has(day.date)
+            const selected = (franco ? 'no' : draft[k]) as Pref | undefined
             const isDirty = (saved[k] ?? '') !== (draft[k] ?? '')
             const plato = menu[day.date]?.[meal] ?? null
             return (
@@ -183,13 +187,16 @@ export default function MealSignupForm({ weekDays, signups, isOpen, menu, franco
                         key={key}
                         type="button"
                         onClick={() => pick(day.date, meal, key)}
-                        disabled={!isOpen || saving}
+                        disabled={!isOpen || saving || franco}
                         className={cn(
                           'flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all',
                           isSel ? sel : cn(bg, color),
-                          !isOpen || saving
-                            ? 'opacity-50 cursor-not-allowed'
-                            : 'hover:opacity-80 cursor-pointer'
+                          franco && !isSel && 'hidden',
+                          franco
+                            ? 'cursor-default'
+                            : !isOpen || saving
+                              ? 'opacity-50 cursor-not-allowed'
+                              : 'hover:opacity-80 cursor-pointer'
                         )}
                       >
                         <Icon className="w-3.5 h-3.5" />

@@ -7,8 +7,9 @@ import {
   isSignupOpen,
   isValidPreference,
   isValidMealType,
-  SIGNUP_CUTOFF_LABEL,
+  SIGNUP_WINDOW_LABEL,
 } from '@/lib/meals-utils'
+import { francosDeLaSemana } from '@/lib/comida-datos'
 
 export interface MealChange {
   mealDate: string
@@ -30,7 +31,7 @@ export async function saveMealSignupsAction(changes: MealChange[]): Promise<Save
   if (!isSignupOpen()) {
     return {
       ok: false,
-      error: 'Las inscripciones cerraron ' + SIGNUP_CUTOFF_LABEL + '. Vas a poder anotarte de nuevo el lunes.',
+      error: 'La comida de la semana que viene se elige ' + SIGNUP_WINDOW_LABEL + '. Ahora está cerrada.',
     }
   }
 
@@ -46,6 +47,13 @@ export async function saveMealSignupsAction(changes: MealChange[]): Promise<Save
     if (c.preference !== null && !isValidPreference(c.preference)) {
       return { ok: false, error: 'Opción de menú inválida.' }
     }
+  }
+
+  // Los días de franco del horario publicado no se eligen: ese día no viene (Enzo, 04/12).
+  const { data: yo } = await supabase.from('profiles').select('full_name').eq('id', session.user.id).single()
+  const francos = await francosDeLaSemana(supabase, (yo?.full_name as string) ?? '', weekDays)
+  if (changes.some((c) => francos.has(c.mealDate) && c.preference !== null && c.preference !== 'no')) {
+    return { ok: false, error: 'Uno de los días es franco según el horario: ese día no se elige comida.' }
   }
 
   const toUpsert = changes

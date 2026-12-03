@@ -46,9 +46,17 @@ export default function ListaDias({ base, dias, puedeCargar = true }: Props) {
                     <p className="text-sm font-semibold text-brand-text capitalize">{fechaConDia(d.fecha)}</p>
                     <p className="text-xs text-brand-muted mt-0.5">
                       Salón {pesos(d.total - d.general)} · {d.personas}{' '}
-                      {d.personas === 1 ? 'persona' : 'personas'} · {pesos(d.porHora)}/h
+                      {d.personas === 1 ? 'persona' : 'personas'}
+                      {puedeCargar && <> · {pesos(d.porHora)}/h</>}
                     </p>
                   </div>
+                  {/* Para los mozos, lo que salió la hora, a la vista. */}
+                  {!puedeCargar && (
+                    <div className="text-right flex-shrink-0">
+                      <p className="text-[10px] uppercase tracking-[0.12em] text-brand-muted">La hora</p>
+                      <p className="text-sm font-semibold text-brand-accent tabular-nums">{pesos(d.porHora)}</p>
+                    </div>
+                  )}
                   {puedeCargar && (
                   <span
                     className={cn(
