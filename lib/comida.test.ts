@@ -4,7 +4,7 @@
 
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { claveComida, comidasSinContestar, francosSegunHorario } from '@/lib/comida'
+import { claveComida, comidasSegunNoches, comidasSinContestar, francosSegunHorario } from '@/lib/comida'
 import type { DatosHorario } from '@/lib/horarios'
 import type { WeekDay } from '@/lib/meals-utils'
 
@@ -79,5 +79,36 @@ describe('cuántas le faltan', () => {
   test('eligió todo lo que trabaja y marcó lo demás: no le falta nada', () => {
     const contestadas = new Set(SEMANA.flatMap((d) => d.meals.map((m) => claveComida(d.date, m))))
     assert.equal(comidasSinContestar(SEMANA, contestadas, new Set()), 0)
+  })
+})
+
+describe('la cena según las noches del horario', () => {
+  const semana: WeekDay[] = [
+    { date: '2026-12-07', dayName: 'Lunes', meals: ['almuerzo'] },
+    { date: '2026-12-10', dayName: 'Jueves', meals: ['almuerzo'] },
+    { date: '2026-12-11', dayName: 'Viernes', meals: ['almuerzo', 'cena'] },
+    { date: '2026-12-12', dayName: 'Sábado', meals: ['almuerzo', 'cena'] },
+  ]
+
+  test('el jueves con noche suma la cena; el viernes sin noche la saca', () => {
+    const r = comidasSegunNoches(
+      semana,
+      new Map([
+        ['2026-12-07', false],
+        ['2026-12-10', true],
+        ['2026-12-11', false],
+        ['2026-12-12', true],
+      ])
+    )
+    assert.deepEqual(r.map((d) => d.meals), [['almuerzo'], ['almuerzo', 'cena'], ['almuerzo'], ['almuerzo', 'cena']])
+  })
+
+  test('sin horario de esa semana queda como estaba (viernes y sábado)', () => {
+    assert.deepEqual(comidasSegunNoches(semana, new Map()), semana)
+  })
+
+  test('cuenta la cena del jueves como una más por contestar', () => {
+    const r = comidasSegunNoches(semana, new Map([['2026-12-10', true]]))
+    assert.equal(comidasSinContestar(r, new Set(), new Set()), 7)
   })
 })

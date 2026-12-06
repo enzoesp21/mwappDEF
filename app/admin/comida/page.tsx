@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { Utensils, Leaf, Sprout, Wheat, ShoppingBag } from 'lucide-react'
-import { getNextWeekDates, formatWeekLabel } from '@/lib/meals-utils'
+import { formatWeekLabel } from '@/lib/meals-utils'
+import { semanaDeComida } from '@/lib/comida-datos'
 import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
@@ -36,7 +37,8 @@ export default async function AdminComidaPage() {
     .single()
   if (profile?.role !== 'admin') redirect('/dashboard')
 
-  const weekDays = getNextWeekDates()
+  // La cena, los días que el horario de esa semana dice que hay noche (Enzo, 06/12).
+  const weekDays = await semanaDeComida(supabase)
   const weekStart = weekDays[0].date
   const weekEnd = weekDays[weekDays.length - 1].date
   const weekLabel = formatWeekLabel(weekStart)

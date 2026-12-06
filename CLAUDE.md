@@ -193,6 +193,24 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
     van en `fix_charla_art_preguntas.sql`: solo cambian el texto, con la correcta en la
     misma letra.
 
+- **Guías arriba en Inicio hasta aprobarlas** (`guides.en_inicio`; Enzo, 06/12: "que todo el personal
+  tenga que hacer esta guía"; `fix_guia_merienda_obligatoria.sql`):
+  - La primera es "MW - Procedimiento de Merienda". Está en el recorrido de todos los puestos.
+  - Es una guía común, con su contenido y su examen. No es una charla.
+  - Quien está a prueba no la ve: Enzo eligió que la haga solo el equipo.
+  - `TarjetaGuiaInicio` lleva a la guía. Si desaprobó, muestra la nota y "Repasar y volver a rendir".
+  - La lógica, con pruebas, está en `lib/guias-inicio.ts`.
+  - Para sumar otra guía, se marca `en_inicio` en la base: no hay botón en el admin.
+  - El examen de merienda son 10 preguntas de opción múltiple. Antes eran 22 más 5 escritas. Se
+    borró el único intento viejo (Morena Ruiz Alvarez, sin nota).
+  - Merienda (Enzo, 06/12): con noche de 16:30 a 17:30, sin noche de 16 a 17. No es una pausa como el
+    almuerzo: es algo al pasar, turnándose (2 en recepción; mozos avisando; pasillo 3/60 con 62/fin).
+    Las preguntas no van de precios ("que no sean boludas").
+  - Merienda y cena según la guía:
+    - quien entró a las 9:00 no merienda, salvo que se quede hasta las 19:30 o 20:00, y entonces
+      no cena;
+    - la cena es a las 19:00, solo para quien se queda hasta el cierre o las 23:30.
+
 ## Horarios
 
 - `schedule_weeks`: una fila por semana (lunes), con los sectores, personas y los 7 días en
@@ -385,7 +403,14 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
 ## Comida del personal
 
 - Cada uno elige, para la semana que viene, el menú de cada comida: almuerzo todos los días y
-  cena viernes y sábado (`getNextWeekDates`, `lib/meals-utils.ts`). **Se anota solo el sábado y el
+  **cena los días que el horario de esa semana tiene noche** (Enzo, 06/12: "SEGÚN EL HORARIO";
+  desde el 26/12 hay cena todos los días hasta Semana Santa, y alcanza con marcarlo en el horario).
+  - Los días con noche los dice la RPC `noches_del_horario` (`add_comida_noches_horario.sql`, también
+    en borrador, solo sí o no por día). Los aplican `semanaDeComida` y `comidasSegunNoches`
+    (`lib/comida-datos.ts`, `lib/comida.ts`).
+  - Si la semana no tiene horario o falta el SQL, la cena es viernes y sábado (`getNextWeekDates`).
+  - Usar `semanaDeComida`, no `getNextWeekDates` solo: la acción de guardar también la valida así.
+- **Se anota solo el sábado y el
   domingo hasta las 21** (`inscripcionAbierta`; Enzo, 04/12). El resto de la semana se ve y no se
   cambia. El sábado a las 10:07 y el domingo a las 17:07 les llega a la campanita a los que todavía
   no se anotaron (`avisar_comida()`, pg_cron, `add_comida_cocina.sql`).

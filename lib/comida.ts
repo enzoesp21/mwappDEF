@@ -67,3 +67,18 @@ export function comidasSinContestar(
   }
   return faltan
 }
+
+/**
+ * La cena según el horario (Enzo, 06/12: "que SEGÚN EL HORARIO puedas
+ * identificar si va a haber noche o no"): un día con servicio de noche tiene
+ * almuerzo y cena; uno sin noche, solo almuerzo. `noches` trae, por fecha, lo
+ * que dice el horario que tiene ese día (datos.noches). El día que no está
+ * (no hay horario de esa semana) queda como estaba: viernes y sábado.
+ */
+export function comidasSegunNoches(semana: WeekDay[], noches: Map<string, boolean>): WeekDay[] {
+  return semana.map((dia) => {
+    const noche = noches.get(dia.date)
+    if (noche === undefined) return dia
+    return { ...dia, meals: noche ? ['almuerzo', 'cena'] : ['almuerzo'] }
+  })
+}

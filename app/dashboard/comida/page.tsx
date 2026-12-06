@@ -2,10 +2,10 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { Utensils, Info } from 'lucide-react'
 import MealSignupForm from '@/components/MealSignupForm'
-import { getNextWeekDates, formatWeekLabel, isSignupOpen } from '@/lib/meals-utils'
+import { formatWeekLabel, isSignupOpen } from '@/lib/meals-utils'
 import { menuPorFecha, semanaDelCiclo, hoyEnArgentina, platoDe } from '@/lib/menu-semanal'
 import MenuDeHoy from '@/components/MenuDeHoy'
-import { francosDeLaSemana } from '@/lib/comida-datos'
+import { francosDeLaSemana, semanaDeComida } from '@/lib/comida-datos'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +16,8 @@ export default async function ComidaPage() {
   } = await supabase.auth.getSession()
   if (!session) redirect('/login')
 
-  const weekDays = getNextWeekDates()
+  // La cena, los días que el horario de esa semana dice que hay noche (Enzo, 06/12).
+  const weekDays = await semanaDeComida(supabase)
   const weekStart = weekDays[0].date
   const weekEnd = weekDays[weekDays.length - 1].date
   const weekLabel = formatWeekLabel(weekStart)

@@ -5,13 +5,15 @@ import GrupoWhatsapp from '@/components/GrupoWhatsapp'
 import FaltasGraves from '@/components/FaltasGraves'
 import { Utensils, ChevronRight, BookOpen, Banknote, TrendingUp, CalendarHeart, Printer } from 'lucide-react'
 import TarjetaCharla from '@/components/capacitacion/TarjetaCharla'
+import TarjetaGuiaInicio from '@/components/capacitacion/TarjetaGuiaInicio'
+import { guiasParaInicio } from '@/lib/guias-inicio'
 import { createClient } from '@/lib/supabase/server'
 import { getNextWeekDates, isSignupOpen, SIGNUP_CUTOFF_LABEL } from '@/lib/meals-utils'
 import { currentPeriod } from '@/lib/month-utils'
 import EmployeeOfMonthCard from '@/components/EmployeeOfMonthCard'
 import { armarCapacitaciones, vaEnInicio, type FilaRespuesta, type FilaResultadoCapacitacion } from '@/lib/capacitaciones'
-import { claveComida, comidasSinContestar } from '@/lib/comida'
-import { francosDeLaSemana, traerComidaDeHoy } from '@/lib/comida-datos'
+import { claveComida, comidasSegunNoches, comidasSinContestar } from '@/lib/comida'
+import { francosDeLaSemana, nochesDelHorario, traerComidaDeHoy } from '@/lib/comida-datos'
 import { cuentaDeHoy } from '@/lib/comida-cocina'
 import { desdeParaPedir, horaArgentina } from '@/lib/fichadas'
 import TarjetaCocinaHoy from '@/components/TarjetaCocinaHoy'
@@ -67,7 +69,7 @@ export default async function DashboardPage() {
 
   // Aviso de comida: cuántas comidas de la semana que viene quedan sin elegir.
   const mealsOpen = isSignupOpen()
-  const weekDays = mealsOpen ? getNextWeekDates() : []
+  const semanaComida = mealsOpen ? getNextWeekDates() : []
 
   // Todo lo que muestra Inicio se pide a la vez: antes iba de a una consulta
   // por vez y la pantalla tardaba la suma de todas.
@@ -87,6 +89,7 @@ export default async function DashboardPage() {
     eventosSemana,
     sinTildar,
     comidaDeHoy,
+    nochesComida,
   ] = await Promise.all([
     (enPrueba ? consultaGuias.eq('is_primary', true) : consultaGuias)
       // La guía principal va siempre primera, sin importar cuándo se creó.
@@ -111,8 +114,8 @@ export default async function DashboardPage() {
           .from('meal_signups')
           .select('meal_date, meal_type')
           .eq('user_id', session.user.id)
-          .gte('meal_date', weekDays[0].date)
-          .lte('meal_date', weekDays[weekDays.length - 1].date)
+          .gte('meal_date', semanaComida[0].date)
+          .lte('meal_date', semanaComida[semanaComida.length - 1].date)
       : Promise.resolve({ data: [] as { meal_date: string; meal_type: string }[] }),
     misPropinas(supabase, session.user.id),
     // Progresión: solo para mozos, y no en fase beta (no se muestra el nivel).
@@ -126,14 +129,19 @@ export default async function DashboardPage() {
     supabase.from('guides').select('*').eq('para_todos', true),
     supabase.from('capacitacion_asistencias').select('*').eq('user_id', session.user.id),
     // Sus francos según el horario publicado de esa semana: no hace falta contestarlos.
-    mealsOpen ? francosDeLaSemana(supabase, profile.full_name ?? '', weekDays) : Promise.resolve(new Set<string>()),
+    mealsOpen ? francosDeLaSemana(supabase, profile.full_name ?? '', semanaComida) : Promise.resolve(new Set<string>()),
     // Eventos y mesas de los próximos 7 días, para quien tiene el permiso (lo da Enzo en Usuarios).
     veEventos ? traerEventos(supabase, hoy, sumarDias(hoy, 6)) : Promise.resolve(null),
     // Las mesas personalizadas en las que le falta tildar lo suyo (Paz, Bruno, Nahue, Luciano).
     veEventos ? misMesasSinTildar(supabase) : Promise.resolve([]),
     // La cocina: cuántos comen hoy (Enzo, 04/12). Sin el SQL, no aparece.
     profile.puesto === 'Cocina' ? traerComidaDeHoy(supabase) : Promise.resolve(null),
+    // Qué días de la semana que viene tienen cena, según el horario (Enzo, 06/12).
+    mealsOpen
+      ? nochesDelHorario(supabase, semanaComida[0].date, semanaComida[semanaComida.length - 1].date)
+      : Promise.resolve(new Map<string, boolean>()),
   ])
+  const weekDays = comidasSegunNoches(semanaComida, nochesComida)
   const ahora = Date.now()
   const cocinaHoy = comidaDeHoy
     ? { ...cuentaDeHoy(comidaDeHoy.comensales, ahora, desdeParaPedir(ahora)), error: comidaDeHoy.error }
@@ -202,6 +210,29 @@ export default async function DashboardPage() {
     respuestas: (misAnotadas ?? []) as FilaRespuesta[],
   }).filter(vaEnInicio)
 
+  // Guías que todo el equipo tiene que hacer (la de merienda, Enzo, 06/12):
+  // arriba, hasta aprobarlas. Solo de las que ya ve (a prueba, solo la principal).
+  const guiasObligatorias = guiasParaInicio(
+    (guides ?? []).map((g) => ({
+      id: g.id as string,
+      title: g.title as string,
+      en_inicio: g.en_inicio as boolean | null,
+      para_todos: g.para_todos as boolean | null,
+    })),
+    (exams ?? []).map((e) => ({
+      id: e.id as string,
+      guide_id: e.guide_id as string,
+      passing_score: e.passing_score as number | null,
+    })),
+    (results ?? []).map((r) => ({
+      exam_id: r.exam_id as string,
+      score: r.score as number | null,
+      passed: r.passed as boolean | null,
+      completed_at: r.completed_at as string | null,
+      review_status: r.review_status as string | null,
+    }))
+  )
+
   return (
     <div className="space-y-6 animate-slide-up">
       <div>
@@ -230,6 +261,9 @@ export default async function DashboardPage() {
       {/* Lo primero que ven al entrar (Enzo, 06/11). */}
       {capacitacionesPendientes.map((c) => (
         <TarjetaCharla key={c.id} c={c} />
+      ))}
+      {guiasObligatorias.map((g) => (
+        <TarjetaGuiaInicio key={g.id} g={g} />
       ))}
 
       {/* Los grupos de WhatsApp (Enzo, 02/12): hasta que se une o toca "Ya estoy unido". */}

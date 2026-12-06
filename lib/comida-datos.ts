@@ -4,9 +4,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { buscarPersona, primerDia, sumarDias, validarDatos, type DatosHorario } from '@/lib/horarios'
 import { misNombresDeHorario } from '@/lib/horarios-datos'
-import { francosSegunHorario } from '@/lib/comida'
+import { comidasSegunNoches, francosSegunHorario } from '@/lib/comida'
 import { leerComensal, type ComensalHoy } from '@/lib/comida-cocina'
-import type { WeekDay } from '@/lib/meals-utils'
+import { getNextWeekDates, type WeekDay } from '@/lib/meals-utils'
 
 /**
  * Los días de franco de una persona en la semana de la comida, si el horario
@@ -56,4 +56,29 @@ export async function traerComidaDeHoy(
     return { comensales: [], error: error.message }
   }
   return { comensales: ((data ?? []) as Record<string, unknown>[]).map(leerComensal), error: null }
+}
+
+/**
+ * Qué días de ese rango tienen servicio de noche según el horario de esa
+ * semana, aunque todavía sea borrador (RPC noches_del_horario,
+ * add_comida_noches_horario.sql; solo dice sí o no por día). Sin el SQL, o si
+ * falla, viene vacío y la comida sigue con viernes y sábado.
+ */
+export async function nochesDelHorario(
+  supabase: SupabaseClient,
+  desde: string,
+  hasta: string
+): Promise<Map<string, boolean>> {
+  const { data, error } = await supabase.rpc('noches_del_horario', { p_desde: desde, p_hasta: hasta })
+  if (error || !Array.isArray(data)) return new Map()
+  return new Map(
+    (data as { fecha: string; noche: boolean }[]).map((f) => [String(f.fecha).slice(0, 10), f.noche === true])
+  )
+}
+
+/** La semana que viene de la comida, con la cena los días que el horario dice que hay noche. */
+export async function semanaDeComida(supabase: SupabaseClient): Promise<WeekDay[]> {
+  const semana = getNextWeekDates()
+  const noches = await nochesDelHorario(supabase, semana[0].date, semana[semana.length - 1].date)
+  return comidasSegunNoches(semana, noches)
 }

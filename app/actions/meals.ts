@@ -3,13 +3,12 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import {
-  getNextWeekDates,
   isSignupOpen,
   isValidPreference,
   isValidMealType,
   SIGNUP_WINDOW_LABEL,
 } from '@/lib/meals-utils'
-import { francosDeLaSemana } from '@/lib/comida-datos'
+import { francosDeLaSemana, semanaDeComida } from '@/lib/comida-datos'
 
 export interface MealChange {
   mealDate: string
@@ -35,7 +34,8 @@ export async function saveMealSignupsAction(changes: MealChange[]): Promise<Save
     }
   }
 
-  const weekDays = getNextWeekDates()
+  // La cena, los días que el horario dice que hay noche (Enzo, 06/12).
+  const weekDays = await semanaDeComida(supabase)
   const allowed = new Map(weekDays.map((d) => [d.date, d.meals as string[]]))
 
   for (const c of changes) {
