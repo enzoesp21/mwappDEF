@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Timer } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { sumarDias } from '@/lib/horarios'
-import { textoFalta, textoHabitual, textoSegunHorario } from '@/lib/planilla'
+import { esCortado, textoFalta, textoHabitual, textoSegunHorario } from '@/lib/planilla'
 import { MESES, NOMBRES_DIA, textoHoras, type CeldaPlanilla, type FilaPlanilla } from '@/lib/planilla-vista'
 import PanelCelda from '@/components/planilla/PanelCelda'
 
@@ -177,6 +177,7 @@ export default function FichadasDelDia({ fecha, hoy, cerrado, filas }: Props) {
                   · {a.texto}
                 </span>
               ))}
+            {esCortado(f.celda.tramos) && <span className="font-semibold text-violet-800">· horario cortado</span>}
             {f.celda.bloqueada && <span className="text-brand-muted">· cargado a mano</span>}
           </span>
         )}

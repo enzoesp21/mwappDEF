@@ -13,11 +13,13 @@ import {
   Loader2,
   Plus,
   Save,
+  Scissors,
   Send,
   Trash2,
   UserCheck,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { esCortado } from '@/lib/planilla'
 import { EN_BETA } from '@/lib/beta'
 import {
   GRUPOS,
@@ -248,7 +250,7 @@ export default function EditorPropinas(props: Props) {
 
   // Qué dice el reloj de cada fila de la lista (por usuario o por nombre).
   const relojDeFila = useMemo(() => {
-    const mapa = new Map<string, { linea: string; alerta: string | null }>()
+    const mapa = new Map<string, { linea: string; alerta: string | null; cortado: boolean }>()
     if (!reloj || reloj.fecha !== fecha) return mapa
     const pares = emparejar(
       filas.map((f) => ({ clave: f.key, nombre: f.nombre, usuarioId: usuarioDe(f.nombre) })),
@@ -256,7 +258,7 @@ export default function EditorPropinas(props: Props) {
     )
     pares.forEach((i, clave) => {
       const p = reloj.datos.personas[i]
-      if (p.detalle) mapa.set(clave, leerDetalle(p.detalle, p.minutos))
+      if (p.detalle) mapa.set(clave, { ...leerDetalle(p.detalle, p.minutos), cortado: esCortado(p.detalle.tramos) })
     })
     return mapa
     // usuarioDe solo depende de props.usuarios.
@@ -576,6 +578,12 @@ export default function EditorPropinas(props: Props) {
         {delReloj?.alerta ? (
           <p className="flex items-start gap-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 leading-snug">
             <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-px" />
+            <span>{delReloj.linea}</span>
+          </p>
+        ) : delReloj?.cortado ? (
+          // El horario cortado se dice siempre, sin tener que pedir las entradas y salidas (Enzo, 05/12).
+          <p className="flex items-start gap-1.5 text-[11px] font-semibold text-violet-800 bg-violet-50 border border-violet-200 rounded-lg px-2.5 py-1.5 leading-snug tabular-nums">
+            <Scissors className="w-3.5 h-3.5 flex-shrink-0 mt-px" />
             <span>{delReloj.linea}</span>
           </p>
         ) : (

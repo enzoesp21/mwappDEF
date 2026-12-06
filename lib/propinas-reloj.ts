@@ -28,7 +28,7 @@
  */
 
 import { normalizarNombre, tipoCelda } from '@/lib/horarios'
-import { duracion, hhmm, redondearCuartoHora, redondearMediaHora } from '@/lib/planilla'
+import { duracion, esCortado, hhmm, redondearCuartoHora, redondearMediaHora, textoCortado } from '@/lib/planilla'
 import { coincidencias, palabras } from '@/lib/planilla-reloj'
 import { vincularUsuario } from '@/lib/propinas'
 
@@ -329,9 +329,12 @@ export function leerDetalle(d: DetalleReloj, minutos: number | null): { linea: s
       alerta: 'una fichada de más o de menos',
     }
   }
+  // Horario cortado (afuera 1 h o más; Enzo, 05/12): se dice siempre.
   const horario =
     d.tramos.length > 1
-      ? `${d.tramos.map((t) => `${hhmm(t.desde)} a ${hhmm(t.hasta)}`).join(' y ')}${real}`
+      ? `${textoCortado(d.tramos) ?? d.tramos.map((t) => `${hhmm(t.desde)} a ${hhmm(t.hasta)}`).join(' y ')}${
+          minutos !== null && minutos > 0 ? ` · ${duracion(minutos)} en total` : ''
+        }`
       : `Entró ${d.entrada} · salió ${d.salida}${real}`
   const linea = horario + (aMano ? ` · ${aMano}` : d.origen === 'papel' ? ' · fichó en papel' : '')
   return d.estado === 'revisar' ? { linea: `${linea} · más de 17 h, revisar`, alerta: 'más de 17 h' } : { linea, alerta: null }

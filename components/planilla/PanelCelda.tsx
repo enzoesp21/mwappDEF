@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AlertCircle, AlertTriangle, Fingerprint, Loader2, NotebookPen, RotateCcw, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { duracion, hhmm, textoFalta, textoHabitual, textoSegunHorario, type Sugerencia } from '@/lib/planilla'
+import { duracion, esCortado, hhmm, textoCortado, textoFalta, textoHabitual, textoSegunHorario, type Sugerencia } from '@/lib/planilla'
 import {
   CODIGOS,
   MESES,
@@ -188,9 +188,16 @@ export default function PanelCelda({ fila, dia, mes, cerrado, onCerrar }: Props)
             <dd className="text-brand-text">{celda?.horario ?? 'Sin horario publicado ese día'}</dd>
             {celda?.tramos && celda.tramos.length > 0 && (
               <>
-                <dt className="text-brand-muted">{celda.tramos.length > 1 ? 'Tramos' : 'Contó'}</dt>
+                <dt className={esCortado(celda.tramos) ? 'text-violet-800 font-semibold' : 'text-brand-muted'}>
+                  {esCortado(celda.tramos) ? 'Cortado' : celda.tramos.length > 1 ? 'Tramos' : 'Contó'}
+                </dt>
                 <dd className="text-brand-text tabular-nums">
                   {celda.tramos.map((t) => `${hhmm(t.desde)} a ${hhmm(t.hasta)}`).join(' y ')}
+                  {textoCortado(celda.tramos) && (
+                    <span className={cn('block text-xs', esCortado(celda.tramos) ? 'text-violet-800' : 'text-brand-muted')}>
+                      {textoCortado(celda.tramos)}
+                    </span>
+                  )}
                 </dd>
               </>
             )}

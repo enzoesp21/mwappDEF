@@ -3,11 +3,11 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, RefreshCw, Search, Timer, WifiOff } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, RefreshCw, Scissors, Search, Timer, WifiOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { normalizarNombre } from '@/lib/horarios'
 import type { Aviso } from '@/lib/fichadas'
-import { textoFalta, textoHabitual, textoSegunHorario } from '@/lib/planilla'
+import { esCortado, textoCortado, textoFalta, textoHabitual, textoSegunHorario } from '@/lib/planilla'
 import {
   diaDeSemana,
   diasDelMes,
@@ -67,7 +67,9 @@ function aspecto(c: CeldaPlanilla | undefined): { texto: ReactNode; clase: strin
     return {
       texto: textoHoras(c.horas),
       clase: c.estado === 'revisar' ? 'text-amber-800 font-semibold bg-amber-50' : 'text-brand-text',
-      titulo: `${textoHoras(c.horas)} h${rango}${c.estado === 'revisar' ? ' · más de 17 h: revisar' : ''}${c.nota ? ` · ${c.nota}` : ''}`,
+      titulo: `${textoHoras(c.horas)} h${rango}${c.estado === 'revisar' ? ' · más de 17 h: revisar' : ''}${
+        textoCortado(c.tramos) ? ` · ${textoCortado(c.tramos)}` : ''
+      }${c.nota ? ` · ${c.nota}` : ''}`,
     }
   }
   const adentro = avisos.find((a) => a.tipo === 'en-curso')
@@ -336,6 +338,10 @@ export default function GrillaPlanilla(p: Props) {
                             {a.texto}
                             {celda?.estado === 'revisar' && (
                               <Timer className="absolute top-0.5 left-0.5 w-2.5 h-2.5 text-amber-700" aria-hidden />
+                            )}
+                            {/* Horario cortado (afuera 1 h o más; Enzo, 05/12). */}
+                            {celda && celda.horas !== null && esCortado(celda.tramos) && (
+                              <Scissors className="absolute bottom-0.5 left-0.5 w-2.5 h-2.5 text-violet-700" aria-hidden />
                             )}
                             {celda && (celda.bloqueada || celda.origen === 'papel') && (
                               <span

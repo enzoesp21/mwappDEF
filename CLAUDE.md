@@ -702,6 +702,13 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
     veces corta 1 h 40 (el 11/10 daba 12 h de corrido en vez de 10,5). El pedido decía 2 h.
   - Zulma es la única que entra de madrugada (04:00 a 05:00) y sale al mediodía o a la
     tarde: con `jornada_calendario` todo queda en su día.
+  - **Horario cortado = afuera 1 hora o más** (Enzo, 05/12: "el mínimo de horario cortado es 1
+    hora"; ej.: 08:00 a 17:00 y 18:00 a 00:00). Un rato afuera más corto se descuenta igual de las
+    horas (lo eligió Enzo), pero no se marca como cortado. `CORTADO_MINIMO`, `esCortado`,
+    `textoCortado` (`lib/planilla.ts`, con pruebas). Se ve en la grilla (tijerita violeta en la
+    celda y en el texto al pasar el mouse), en el panel de la celda ("Cortado" y cuánto estuvo
+    afuera), en "Del día" ("· horario cortado") y en la propina de los mozos: la fila de quien
+    cortó lo dice siempre, en violeta, sin tener que tocar "Ver entradas y salidas".
 - Probado con las fichadas reales de octubre (9.349 h, 51 celdas incompletas). Con la
   jornada desde las 07:00 se rompen 4 días: gente que entró entre las 05:57 y las 06:56.
   Desde las 05:00 quedaban bien, pero Enzo eligió dejar las 07:00 (`INICIO_JORNADA`).

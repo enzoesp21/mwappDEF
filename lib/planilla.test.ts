@@ -5,6 +5,8 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   calcularDia,
+  esCortado,
+  textoCortado,
   calcularDias,
   completarConSugerencia,
   diasDeHoras,
@@ -434,5 +436,24 @@ describe('horario publicado', () => {
     assert.deepEqual(turnoDelTexto('12 a 16.30 + NOCHE', false), { entrada: 12 * 60, salida: 25 * 60 })
     assert.deepEqual(turnoDelTexto('M9+NOCHE WAIKIKI', false), { entrada: null, salida: 25 * 60 })
     assert.equal(turnoDelTexto('LIC', false), null)
+  })
+})
+
+describe('horario cortado (Enzo, 05/12: el mínimo es 1 hora)', () => {
+  const h = (hh: number, mm = 0) => hh * 60 + mm
+  test('08:00 a 17:00 y 18:00 a 00:00 es cortado', () => {
+    const tramos = [{ desde: h(8), hasta: h(17) }, { desde: h(18), hasta: h(24) }]
+    assert.equal(esCortado(tramos), true)
+    assert.equal(textoCortado(tramos), 'Horario cortado: 08:00 a 17:00 y 18:00 a 00:00 (afuera 1 h)')
+  })
+  test('afuera menos de 1 hora no es cortado (se descuenta igual)', () => {
+    const tramos = [{ desde: h(9), hasta: h(13) }, { desde: h(13, 40), hasta: h(18) }]
+    assert.equal(esCortado(tramos), false)
+    assert.equal(textoCortado(tramos), '09:00 a 13:00 y 13:40 a 18:00: salió un rato (40 min), se descontó, no es cortado')
+  })
+  test('un solo tramo, nada', () => {
+    assert.equal(esCortado([{ desde: h(9), hasta: h(17) }]), false)
+    assert.equal(textoCortado([{ desde: h(9), hasta: h(17) }]), null)
+    assert.equal(textoCortado(null), null)
   })
 })

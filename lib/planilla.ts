@@ -166,6 +166,43 @@ export function duracion(minutos: number): string {
   return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, '0')}`
 }
 
+/**
+ * Horario cortado (Enzo, 05/12): estuvo afuera 1 hora o más entre dos tramos
+ * (ej.: 08:00 a 17:00 y 18:00 a 00:00). Un rato afuera más corto se descuenta
+ * igual de las horas, pero no es cortado.
+ */
+export const CORTADO_MINIMO = 60
+
+/** Los ratos afuera entre un tramo y el siguiente, en minutos de la jornada. */
+export function ratosAfuera(tramos: { desde: number; hasta: number }[] | null | undefined): { desde: number; hasta: number }[] {
+  const lista = [...(tramos ?? [])].sort((a, b) => a.desde - b.desde)
+  const afuera: { desde: number; hasta: number }[] = []
+  for (let i = 1; i < lista.length; i++) {
+    if (lista[i].desde > lista[i - 1].hasta) afuera.push({ desde: lista[i - 1].hasta, hasta: lista[i].desde })
+  }
+  return afuera
+}
+
+/** Si hizo horario cortado: algún rato afuera de 1 hora o más. */
+export function esCortado(tramos: { desde: number; hasta: number }[] | null | undefined): boolean {
+  return ratosAfuera(tramos).some((r) => r.hasta - r.desde >= CORTADO_MINIMO)
+}
+
+/**
+ * Para mostrar: "Horario cortado: 08:00 a 17:00 y 18:00 a 00:00 (afuera 1 h)",
+ * o "Salió un rato (40 min): se descontó, no es cortado". null con un solo tramo.
+ */
+export function textoCortado(tramos: { desde: number; hasta: number }[] | null | undefined): string | null {
+  const afuera = ratosAfuera(tramos)
+  if (afuera.length === 0) return null
+  const lista = [...(tramos ?? [])].sort((a, b) => a.desde - b.desde)
+  const rango = lista.map((t) => `${hhmm(t.desde)} a ${hhmm(t.hasta)}`).join(' y ')
+  const total = afuera.reduce((s, r) => s + (r.hasta - r.desde), 0)
+  return esCortado(tramos)
+    ? `Horario cortado: ${rango} (afuera ${duracion(total)})`
+    : `${rango}: salió un rato (${duracion(total)}), se descontó, no es cortado`
+}
+
 function mediana(lista: number[]): number | null {
   if (lista.length === 0) return null
   const orden = [...lista].sort((a, b) => a - b)

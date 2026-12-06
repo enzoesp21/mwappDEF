@@ -315,7 +315,10 @@ describe('la entrada y la salida, para que la cajera controle', () => {
 
   test('si cortó, cada tramo (y una salida pasada la medianoche)', () => {
     const cortado = detalle({ entrada: '11:00', salida: '00:30', tramos: [{ desde: 660, hasta: 900 }, { desde: 1140, hasta: 1470 }] })
-    assert.deepEqual(leerDetalle(cortado, 570), { linea: '11:00 a 15:00 y 19:00 a 00:30 (9 h 30)', alerta: null })
+    assert.deepEqual(leerDetalle(cortado, 570), {
+      linea: 'Horario cortado: 11:00 a 15:00 y 19:00 a 00:30 (afuera 4 h) · 9 h 30 en total',
+      alerta: null,
+    })
   })
 
   test('le falta la salida o la entrada: aviso', () => {
