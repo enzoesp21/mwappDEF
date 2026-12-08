@@ -21,6 +21,7 @@ import {
   duracion,
   entradaSegunHorario,
   horasTotales,
+  llegaronTarde,
   reporteDelMes,
   vincularHorarios,
   type Dia,
@@ -31,6 +32,7 @@ import RefrescoAutomatico from '@/components/fichadas/RefrescoAutomatico'
 import NumerosDelDia, { type FilaDelDia } from '@/components/fichadas/NumerosDelDia'
 import NombreConHorario from '@/components/fichadas/NombreConHorario'
 import AdentroAhora from '@/components/fichadas/AdentroAhora'
+import LlegaronTarde from '@/components/fichadas/LlegaronTarde'
 
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -93,6 +95,17 @@ export default function VistaFichadas({
     (userid, entrada) => cerradaAMano({ userid, fecha_hora: entrada }, cierres)
   )
 
+  // Quiénes llegaron tarde hoy según el horario (Enzo, 08/12).
+  const tarde = llegaronTarde(
+    turnos.filter((t) => t.dia === hoy),
+    hoy,
+    horario.celdaDe,
+    (userid) => ({
+      nombre: lista.find((p) => p.userid === userid)?.nombre ?? nombreDe(personas.get(userid), userid),
+      sector: horario.sectorDe(userid, hoy),
+    })
+  )
+
   // Los días del mes, hasta hoy.
   const [anio, numeroMes] = mes.split('-').map(Number)
   const diasDelMes = new Date(Date.UTC(anio, numeroMes, 0)).getUTCDate()
@@ -141,6 +154,8 @@ export default function VistaFichadas({
       )}
 
       <NumerosDelDia adentro={adentro.length} fueron={fueron} vinieron={vinieron} />
+
+      <LlegaronTarde lista={tarde} />
 
       <AdentroAhora
         fichadas={fichadas}

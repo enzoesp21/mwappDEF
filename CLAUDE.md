@@ -416,9 +416,14 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
     (`lib/comida-datos.ts`, `lib/comida.ts`).
   - Si la semana no tiene horario o falta el SQL, la cena es viernes y sábado (`getNextWeekDates`).
   - Usar `semanaDeComida`, no `getNextWeekDates` solo: la acción de guardar también la valida así.
-- **Se anota solo el sábado y el
+- **La semana que viene se anota solo el sábado y el
   domingo hasta las 21** (`inscripcionAbierta`; Enzo, 04/12). El resto de la semana se ve y no se
-  cambia. El sábado a las 10:07 y el domingo a las 17:07 les llega a la campanita a los que todavía
+  cambia.
+- **De un día para el otro** (Enzo, 08/12): todos los días, hasta las 21, se anota o se cambia lo de
+  mañana (`mananaAbierta`, `comidaDeManana`). Va arriba en Comida ("Mañana · Miércoles"), en el mismo
+  formulario, que recibe `abiertos` con los días que se pueden tocar. El domingo no aparece aparte,
+  porque mañana ya es parte de la semana que viene. La acción valida las dos ventanas y el franco de
+  mañana (`esFrancoSegunHorario`). El sábado a las 10:07 y el domingo a las 17:07 les llega a la campanita a los que todavía
   no se anotaron (`avisar_comida()`, pg_cron, `add_comida_cocina.sql`).
 - **"No vengo"** (`preference = 'no'`, `add_comida_no_vengo.sql`; Enzo, 06/11: "no todos
   están en todos los horarios") cuenta como contestada y no le suma a la cocina. En
@@ -438,6 +443,17 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
   con noche o "+ NOCHE"). Datos con la RPC `comida_de_hoy()` (solo Cocina y admin; sin nombres, una
   clave por persona) y la cuenta pura en `lib/comida-cocina.ts`, con pruebas. Las fichadas y el
   horario salen del vínculo de la planilla: quien no está vinculado cuenta siempre.
+- **La cocina cuenta también a los que no se anotaron** (Enzo, 08/12: "según el horario y quienes
+  están fichados, tanto de día como de noche"):
+  - La RPC es `cocina_de_hoy()` (`add_cocina_sin_anotarse.sql`). Trae una fila por persona, sin nombres:
+    los del horario publicado de hoy, los anotados y los que ficharon. A cada uno lo junta por la
+    planilla o por el mismo nombre.
+  - La cuenta es `cuentaCocina`.
+  - Almuerzo sin anotarse: el horario lo pone entre las 12 y las 15:30, o no tiene turno pero fichó
+    antes de las 15.
+  - Cena sin anotarse: hace noche según el horario.
+  - Van como "Sin anotarse" y se suman al número grande.
+  - Sin ese SQL, `traerCocinaDeHoy` usa `comida_de_hoy` (solo anotados).
 - "Te faltan elegir N comidas" en Inicio cuenta solo las que no contestó ni son franco
   (`comidasSinContestar`, `lib/comida.ts`, con pruebas). Guardar revalida Inicio.
 
@@ -641,6 +657,11 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
   (`lib/fichadas.ts`, con pruebas). Usan el número asociado en Fichadas → Reloj y toman el nombre de
   Horarios de esa persona, o si no, el de la planilla. Un número sin asociar sigue saliendo con el
   número: se asocia en Reloj.
+- **Llegaron tarde** (Enzo, 08/12: "decía 11C y cayó 11:16"): en Fichadas, debajo de los números de
+  hoy, `LlegaronTarde` lista a quienes ficharon su primera entrada del día 16 minutos o más después
+  de la hora de su celda del horario (`TARDE_DESDE_MIN`). La arma `llegaronTarde`
+  (`lib/fichadas-reporte.ts`, con pruebas) y la lista va de la más tarde a la menos. Sin celda o sin
+  hora en el texto, no entra.
 - Tocando un nombre (adentro, se fueron, vinieron, reporte del día) aparece "Entrada según
   horario": la celda de la planilla de esa semana para ese día, leída con `horarioDelTurno`
   ("8 A 16.30" -> 08:00). Solo la semana de ese día (`celdaDe`), nunca otra.

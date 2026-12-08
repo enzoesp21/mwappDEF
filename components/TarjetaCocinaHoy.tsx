@@ -34,7 +34,8 @@ export default function TarjetaCocinaHoy({ almuerzo, cena, hora, error }: Props)
           </div>
         )}
         <p className="mt-3 text-[10px] text-white/55">
-          Los anotados en Comida · contado a las {hora}. Tirá para abajo para actualizar.
+          Los anotados en Comida, y los que no se anotaron pero trabajan según el horario o ya ficharon · contado a
+          las {hora}. Tirá para abajo para actualizar.
         </p>
       </div>
     </section>
@@ -42,6 +43,9 @@ export default function TarjetaCocinaHoy({ almuerzo, cena, hora, error }: Props)
 }
 
 function Bloque({ icono, titulo, cuenta }: { icono: React.ReactNode; titulo: string; cuenta: CuentaComida }) {
+  // Los que no se anotaron pero comen según el horario o las fichadas (Enzo, 08/12).
+  const sinAnotarse = cuenta.sinAnotarse ?? 0
+  const total = cuenta.platos + sinAnotarse
   return (
     <div className="min-w-0">
       <p className="flex items-center gap-1.5 text-xs text-white/75">
@@ -49,8 +53,8 @@ function Bloque({ icono, titulo, cuenta }: { icono: React.ReactNode; titulo: str
         {titulo}
       </p>
       <p className="text-4xl font-semibold tracking-tight text-amber-200 tabular-nums leading-tight">
-        {cuenta.platos}
-        <span className="ml-1.5 text-sm font-medium text-white/70">{cuenta.platos === 1 ? 'plato' : 'platos'}</span>
+        {total}
+        <span className="ml-1.5 text-sm font-medium text-white/70">{total === 1 ? 'plato' : 'platos'}</span>
       </p>
       {cuenta.porMenu.length > 0 && (
         <ul className="mt-1.5 space-y-0.5 text-xs text-white/85">
@@ -61,6 +65,12 @@ function Bloque({ icono, titulo, cuenta }: { icono: React.ReactNode; titulo: str
             </li>
           ))}
         </ul>
+      )}
+      {sinAnotarse > 0 && (
+        <p className="mt-1.5 flex justify-between gap-2 text-xs text-amber-100">
+          <span className="truncate">Sin anotarse</span>
+          <span className="font-semibold tabular-nums">{sinAnotarse}</span>
+        </p>
       )}
       {cuenta.traen > 0 && (
         <p className="mt-1 text-[11px] text-white/60">

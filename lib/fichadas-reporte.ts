@@ -2,7 +2,7 @@
 // sus horas, y en qué sector de Horarios va cada persona del reloj.
 
 import { diaEnLaSemana, horarioDelTurno, lunesDe, normalizarNombre, sumarDias, tipoCelda, type DatosHorario } from '@/lib/horarios'
-import { jornadaDe, nombreDe, type FichadaLeida, type PersonaFichero } from '@/lib/fichadas'
+import { horaArgentina, jornadaDe, nombreDe, type FichadaLeida, type PersonaFichero } from '@/lib/fichadas'
 
 export const SIN_SECTOR_HORARIOS = 'Sin sector en Horarios'
 
@@ -356,4 +356,75 @@ export function duracion(ms: number): string {
 /** Total de horas redondeado: "392 h". */
 export function horasTotales(ms: number): string {
   return `${Math.round(ms / 3600000).toLocaleString('es-AR')} h`
+}
+
+// ---------------------------------------------------------------------------
+// Llegadas tarde
+// ---------------------------------------------------------------------------
+
+/** Desde cuántos minutos después de la hora del horario es llegar tarde (Enzo, 08/12: "16 o más"). */
+export const TARDE_DESDE_MIN = 16
+
+export interface LlegoTarde {
+  userid: string
+  nombre: string
+  sector: string | null
+  /** La celda del horario: "11C", "9 A 17". */
+  celda: string
+  /** "11:00": a qué hora tenía que entrar. */
+  debia: string
+  /** "11:16": a qué hora fichó la entrada. */
+  entro: string
+  minutos: number
+}
+
+const hhmm = (horas: number) => {
+  const h = Math.floor(horas)
+  const m = Math.round((horas - h) * 60)
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+/**
+ * Quiénes llegaron tarde ese día: la primera entrada que fichó, contra la hora
+ * de entrada de su celda del horario ("11C" → 11:00, "9 A 17" → 9:00). Desde
+ * 16 minutos (11:16 con "11C"). Sin celda o sin hora en el texto, no se puede
+ * decir: no entra. El más tarde primero.
+ */
+export function llegaronTarde(
+  turnosDelDia: Turno[],
+  fecha: string,
+  celdaDe: (userid: string, fecha: string) => string | null,
+  datos: (userid: string) => { nombre: string; sector: string | null }
+): LlegoTarde[] {
+  const primera = new Map<string, number>()
+  for (const t of turnosDelDia) {
+    if (!t.entrada) continue
+    const ms = Date.parse(t.entrada)
+    if (!primera.has(t.userid) || ms < primera.get(t.userid)!) primera.set(t.userid, ms)
+  }
+  // Medianoche de ese día en Argentina (UTC-3, sin horario de verano).
+  const medianoche = Date.parse(`${fecha}T00:00:00-03:00`)
+  const lista: LlegoTarde[] = []
+  primera.forEach((entrada, userid) => {
+    const celda = celdaDe(userid, fecha)
+    const turno = celda ? horarioDelTurno(celda) : null
+    if (!celda || !turno) return
+    const minutos = Math.floor((entrada - (medianoche + turno.inicio * 3600000)) / 60000)
+    if (minutos < TARDE_DESDE_MIN) return
+    lista.push({
+      userid,
+      ...datos(userid),
+      celda: celda.trim(),
+      debia: hhmm(turno.inicio),
+      entro: horaArgentina(new Date(entrada).toISOString()),
+      minutos,
+    })
+  })
+  return lista.sort((a, b) => b.minutos - a.minutos)
+}
+
+/** "16 min", "1 h 05". */
+export function textoDemora(minutos: number): string {
+  if (minutos < 60) return `${minutos} min`
+  return `${Math.floor(minutos / 60)} h ${String(minutos % 60).padStart(2, '0')}`
 }

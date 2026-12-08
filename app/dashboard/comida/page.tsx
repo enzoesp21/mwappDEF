@@ -2,10 +2,10 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { Utensils, Info } from 'lucide-react'
 import MealSignupForm from '@/components/MealSignupForm'
-import { formatWeekLabel, isSignupOpen } from '@/lib/meals-utils'
+import { formatWeekLabel, isSignupOpen, mananaAbierta } from '@/lib/meals-utils'
 import { menuPorFecha, semanaDelCiclo, hoyEnArgentina, platoDe } from '@/lib/menu-semanal'
 import MenuDeHoy from '@/components/MenuDeHoy'
-import { francosDeLaSemana, semanaDeComida } from '@/lib/comida-datos'
+import { comidaDeManana, esFrancoSegunHorario, francosDeLaSemana, semanaDeComida } from '@/lib/comida-datos'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,13 +17,17 @@ export default async function ComidaPage() {
   if (!session) redirect('/login')
 
   // La cena, los días que el horario de esa semana dice que hay noche (Enzo, 06/12).
-  const weekDays = await semanaDeComida(supabase)
+  // Arriba, mañana: se anota de un día para el otro hasta las 21 (Enzo, 08/12).
+  const ahora = Date.now()
+  const [weekDays, manana] = await Promise.all([semanaDeComida(supabase), comidaDeManana(supabase, ahora)])
+  const dias = manana ? [{ ...manana, dayName: 'Mañana · ' + manana.dayName }, ...weekDays] : weekDays
   const weekStart = weekDays[0].date
-  const weekEnd = weekDays[weekDays.length - 1].date
   const weekLabel = formatWeekLabel(weekStart)
   const open = isSignupOpen()
+  const mananaEditable = manana !== null && mananaAbierta(ahora)
+  const abiertos = [...(mananaEditable ? [manana.date] : []), ...(open ? weekDays.map((d) => d.date) : [])]
 
-  const menu = menuPorFecha(weekDays.map((d) => d.date))
+  const menu = menuPorFecha(dias.map((d) => d.date))
   const hoy = hoyEnArgentina()
 
   const [{ data: rows }, { data: yo }] = await Promise.all([
@@ -31,12 +35,17 @@ export default async function ComidaPage() {
       .from('meal_signups')
       .select('meal_date, meal_type, preference')
       .eq('user_id', session.user.id)
-      .gte('meal_date', weekStart)
-      .lte('meal_date', weekEnd),
+      .gte('meal_date', dias[0].date)
+      .lte('meal_date', dias[dias.length - 1].date),
     supabase.from('profiles').select('full_name').eq('id', session.user.id).single(),
   ])
   // Los días de franco del horario publicado ya aparecen como "No vengo".
-  const francos = await francosDeLaSemana(supabase, (yo?.full_name as string) ?? '', weekDays)
+  const nombre = (yo?.full_name as string) ?? ''
+  const [francos, mananaFranco] = await Promise.all([
+    francosDeLaSemana(supabase, nombre, weekDays),
+    manana ? esFrancoSegunHorario(supabase, nombre, manana.date) : Promise.resolve(false),
+  ])
+  if (manana && mananaFranco) francos.add(manana.date)
 
   const signups: Record<string, Record<string, string>> = {}
   for (const row of rows ?? []) {
@@ -75,16 +84,18 @@ export default async function ComidaPage() {
 
       <div>
         <h2 className="text-xs font-semibold text-brand-muted uppercase tracking-wider">
-          Anotate para la semana que viene
+          {manana ? 'Anotate para mañana y la semana que viene' : 'Anotate para la semana que viene'}
         </h2>
         <p className="text-brand-muted text-sm mt-0.5 mb-3 leading-relaxed">
+          {manana && <>Lo de mañana se anota o se cambia hasta hoy a las 21. </>}
           Semana del {weekLabel} · Menú de la Semana {semanaDelCiclo(weekDays[0].date)}. Elegí tu
           opción por día y tocá Guardar. Los días que no venís, marcá &quot;No vengo&quot;.
         </p>
         <MealSignupForm
-          weekDays={weekDays}
+          weekDays={dias}
           signups={signups}
           isOpen={open}
+          abiertos={abiertos}
           menu={menu}
           francos={Array.from(francos)}
         />

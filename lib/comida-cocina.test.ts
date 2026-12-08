@@ -3,7 +3,7 @@
 
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cuentaDeHoy, seFueHoy, type ComensalHoy } from '@/lib/comida-cocina'
+import { cuentaCocina, cuentaDeHoy, seFueHoy, type ComensalHoy, type PersonaCocina } from '@/lib/comida-cocina'
 import type { Fichada } from '@/lib/fichadas'
 
 // Sábado 5/12 a las 19:00 de Argentina (22:00 UTC).
@@ -89,5 +89,69 @@ describe('la cuenta de hoy', () => {
       { preferencia: 'tradicional', cantidad: 2 },
       { preferencia: 'vegano', cantidad: 1 },
     ])
+  })
+})
+
+describe('la cocina con los que no se anotaron (Enzo, 08/12)', () => {
+  const HOY = '2026-12-08'
+  const ar = (hhmm: string, dia = HOY) => new Date(Date.parse(`${dia}T${hhmm}:00-03:00`)).toISOString()
+  const fichada = (logid: number, hhmm: string, tipo = 0) => ({ logid, userid: 'x', fecha_hora: ar(hhmm), tipo, dispositivo: null })
+  const p = (persona: string, extra: Partial<PersonaCocina>): PersonaCocina => ({
+    persona,
+    almuerzo: null,
+    cena: null,
+    celdas: [],
+    hayNoche: true,
+    fichadas: [],
+    ...extra,
+  })
+  const ahora = Date.parse(`${HOY}T19:30:00-03:00`)
+  const desde = new Date(ahora - 48 * 3600000).toISOString()
+
+  test('almuerzo: anotados por menú y, aparte, los del horario que no se anotaron', () => {
+    const { almuerzo } = cuentaCocina(
+      [
+        p('a', { almuerzo: 'tradicional', celdas: ['8 A 16.30'] }),
+        p('b', { almuerzo: 'no', celdas: ['8 A 16.30'] }),
+        p('c', { celdas: ['11C'] }), // no se anotó y está al almuerzo
+        p('d', { celdas: ['16C'] }), // entra a las 16: no almuerza
+        p('e', { celdas: ['X'] }), // franco
+      ],
+      ahora,
+      desde
+    )
+    assert.equal(almuerzo.platos, 1)
+    assert.equal(almuerzo.sinAnotarse, 1)
+  })
+
+  test('almuerzo: sin turno en el horario pero fichó antes de las 15, cuenta', () => {
+    const { almuerzo } = cuentaCocina(
+      [p('f', { fichadas: [fichada(1, '10:02')] }), p('g', { fichadas: [fichada(2, '15:40')] })],
+      ahora,
+      desde
+    )
+    assert.equal(almuerzo.sinAnotarse, 1)
+  })
+
+  test('cena: los que hacen noche sin anotarse, y no cuenta al anotado que se fue', () => {
+    const { cena } = cuentaCocina(
+      [
+        p('a', { celdas: ['11C'] }), // cierra un día con noche: cena
+        p('b', { celdas: ['8 A 16.30'] }), // no hace noche
+        p('c', { celdas: ['8 + NOCHE'] }),
+        p('d', { cena: 'vegetariano', celdas: ['8 A 16.30'], fichadas: [fichada(3, '08:00'), fichada(4, '16:35', 1)] }),
+      ],
+      ahora,
+      desde
+    )
+    assert.ok(cena)
+    assert.equal(cena.sinAnotarse, 2)
+    assert.equal(cena.platos, 0)
+    assert.equal(cena.seFueron, 1)
+  })
+
+  test('sin noche y nadie anotado a la cena: no hay cena', () => {
+    const { cena } = cuentaCocina([p('a', { celdas: ['11C'], hayNoche: false })], ahora, desde)
+    assert.equal(cena, null)
   })
 })

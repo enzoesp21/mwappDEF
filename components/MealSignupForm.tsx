@@ -29,7 +29,14 @@ interface Day {
 interface Props {
   weekDays: Day[]
   signups: Record<string, Record<string, string>>
+  /** Si la semana que viene se puede elegir (el sábado y el domingo hasta las 21). */
   isOpen: boolean
+  /**
+   * Los días que se pueden cambiar ahora. Sin esto, todos si isOpen. Con
+   * "mañana" (de un día para el otro, Enzo 08/12), mañana puede estar abierto
+   * aunque la semana que viene no.
+   */
+  abiertos?: string[]
   /** Qué se cocina cada día, para elegir sabiendo. */
   menu: Record<string, MenuDia>
   /**
@@ -58,8 +65,13 @@ function fmtDate(d: string) {
   return new Date(d + 'T00:00:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })
 }
 
-export default function MealSignupForm({ weekDays, signups, isOpen, menu, francos = [] }: Props) {
+export default function MealSignupForm({ weekDays, signups, isOpen, abiertos, menu, francos = [] }: Props) {
   const esFranco = useMemo(() => new Set(francos), [francos])
+  const abierto = useMemo(
+    () => new Set(abiertos ?? (isOpen ? weekDays.map((d) => d.date) : [])),
+    [abiertos, isOpen, weekDays]
+  )
+  const algoAbierto = abierto.size > 0
   const initial = useMemo(() => flatten(signups), [signups])
   const [saved, setSaved] = useState<Sel>(initial)
   const [draft, setDraft] = useState<Sel>(initial)
@@ -75,12 +87,13 @@ export default function MealSignupForm({ weekDays, signups, isOpen, menu, franco
 
   // Las que todavía no contestó (ni eligió ni son franco), con lo que tiene sin guardar.
   const faltan = weekDays.reduce(
-    (n, d) => n + (esFranco.has(d.date) ? 0 : d.meals.filter((m) => !draft[slotKey(d.date, m)]).length),
+    (n, d) =>
+      n + (esFranco.has(d.date) || !abierto.has(d.date) ? 0 : d.meals.filter((m) => !draft[slotKey(d.date, m)]).length),
     0
   )
 
   function pick(date: string, meal: string, pref: Pref) {
-    if (!isOpen || saving || esFranco.has(date)) return
+    if (!abierto.has(date) || saving || esFranco.has(date)) return
     setError(null)
     setJustSaved(false)
     const k = slotKey(date, meal)
@@ -126,6 +139,7 @@ export default function MealSignupForm({ weekDays, signups, isOpen, menu, franco
           <span>
             La comida de la semana que viene se elige {SIGNUP_WINDOW_LABEL}. Ahora la podés mirar,
             pero no cambiar.
+            {algoAbierto && ' Lo de mañana sí: hasta hoy a las 21.'}
           </span>
         </div>
       )}
@@ -187,14 +201,14 @@ export default function MealSignupForm({ weekDays, signups, isOpen, menu, franco
                         key={key}
                         type="button"
                         onClick={() => pick(day.date, meal, key)}
-                        disabled={!isOpen || saving || franco}
+                        disabled={!abierto.has(day.date) || saving || franco}
                         className={cn(
                           'flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all',
                           isSel ? sel : cn(bg, color),
                           franco && !isSel && 'hidden',
                           franco
                             ? 'cursor-default'
-                            : !isOpen || saving
+                            : !abierto.has(day.date) || saving
                               ? 'opacity-50 cursor-not-allowed'
                               : 'hover:opacity-80 cursor-pointer'
                         )}
@@ -211,7 +225,7 @@ export default function MealSignupForm({ weekDays, signups, isOpen, menu, franco
         </div>
       ))}
 
-      {isOpen && (
+      {algoAbierto && (
         <div
           className="fixed left-0 right-0 z-30 bg-brand-dark/95 backdrop-blur-sm border-t border-brand-border"
           // Apoyada justo encima del menú inferior (h-16), que va en z-40.

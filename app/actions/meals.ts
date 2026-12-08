@@ -4,11 +4,14 @@ import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import {
   isSignupOpen,
+  mananaAbierta,
+  MANANA_CUTOFF_LABEL,
+  type WeekDay,
   isValidPreference,
   isValidMealType,
   SIGNUP_WINDOW_LABEL,
 } from '@/lib/meals-utils'
-import { francosDeLaSemana, semanaDeComida } from '@/lib/comida-datos'
+import { comidaDeManana, esFrancoSegunHorario, francosDeLaSemana, semanaDeComida } from '@/lib/comida-datos'
 
 export interface MealChange {
   mealDate: string
@@ -27,20 +30,32 @@ export async function saveMealSignupsAction(changes: MealChange[]): Promise<Save
   } = await supabase.auth.getSession()
   if (!session) return { ok: false, error: 'Se cerró tu sesión. Volvé a iniciar sesión e intentá de nuevo.' }
 
-  if (!isSignupOpen()) {
+  // Dos ventanas (Enzo): el sábado y el domingo hasta las 21, la semana que
+  // viene; y todos los días hasta las 21, lo de mañana (08/12).
+  const ahora = Date.now()
+  const [{ data: yo }, semana, manana] = await Promise.all([
+    supabase.from('profiles').select('full_name').eq('id', session.user.id).single(),
+    isSignupOpen() ? semanaDeComida(supabase) : Promise.resolve([] as WeekDay[]),
+    mananaAbierta(ahora) ? comidaDeManana(supabase, ahora) : Promise.resolve(null),
+  ])
+  const nombre = (yo?.full_name as string) ?? ''
+  const abiertos = [...(manana ? [manana] : []), ...semana]
+  if (abiertos.length === 0) {
     return {
       ok: false,
-      error: 'La comida de la semana que viene se elige ' + SIGNUP_WINDOW_LABEL + '. Ahora está cerrada.',
+      error:
+        'Ahora está cerrado. La semana que viene se elige ' +
+        SIGNUP_WINDOW_LABEL +
+        ', y lo de mañana, ' +
+        MANANA_CUTOFF_LABEL +
+        '.',
     }
   }
-
-  // La cena, los días que el horario dice que hay noche (Enzo, 06/12).
-  const weekDays = await semanaDeComida(supabase)
-  const allowed = new Map(weekDays.map((d) => [d.date, d.meals as string[]]))
+  const allowed = new Map(abiertos.map((d) => [d.date, d.meals as string[]]))
 
   for (const c of changes) {
     const meals = allowed.get(c.mealDate)
-    if (!meals) return { ok: false, error: 'Uno de los días no corresponde a la semana que viene.' }
+    if (!meals) return { ok: false, error: 'Ese día ya no se puede cambiar (o todavía no se abrió).' }
     if (!isValidMealType(c.mealType) || !meals.includes(c.mealType)) {
       return { ok: false, error: 'Ese día no tiene ese tipo de comida.' }
     }
@@ -50,8 +65,11 @@ export async function saveMealSignupsAction(changes: MealChange[]): Promise<Save
   }
 
   // Los días de franco del horario publicado no se eligen: ese día no viene (Enzo, 04/12).
-  const { data: yo } = await supabase.from('profiles').select('full_name').eq('id', session.user.id).single()
-  const francos = await francosDeLaSemana(supabase, (yo?.full_name as string) ?? '', weekDays)
+  const [francos, mananaFranco] = await Promise.all([
+    semana.length > 0 ? francosDeLaSemana(supabase, nombre, semana) : Promise.resolve(new Set<string>()),
+    manana ? esFrancoSegunHorario(supabase, nombre, manana.date) : Promise.resolve(false),
+  ])
+  if (manana && mananaFranco) francos.add(manana.date)
   if (changes.some((c) => francos.has(c.mealDate) && c.preference !== null && c.preference !== 'no')) {
     return { ok: false, error: 'Uno de los días es franco según el horario: ese día no se elige comida.' }
   }

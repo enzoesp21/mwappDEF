@@ -6,7 +6,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { claveComida, comidasSegunNoches, comidasSinContestar, francosSegunHorario } from '@/lib/comida'
 import type { DatosHorario } from '@/lib/horarios'
-import type { WeekDay } from '@/lib/meals-utils'
+import { mananaAbierta, mananaEnArgentina, semanaDesde, type WeekDay } from '@/lib/meals-utils'
 
 // La semana del 9/11: almuerzo todos los días y cena viernes y sábado (9 comidas).
 const SEMANA: WeekDay[] = [
@@ -110,5 +110,31 @@ describe('la cena según las noches del horario', () => {
   test('cuenta la cena del jueves como una más por contestar', () => {
     const r = comidasSegunNoches(semana, new Map([['2026-12-10', true]]))
     assert.equal(comidasSinContestar(r, new Set(), new Set()), 7)
+  })
+})
+
+describe('anotarse de un día para el otro', () => {
+  // Horas de Argentina (UTC-3).
+  const ar = (s: string) => Date.parse(s + '-03:00')
+
+  test('mañana, según la hora de Argentina', () => {
+    assert.equal(mananaEnArgentina(ar('2026-12-08T20:59:00')), '2026-12-09')
+    // 23:30 del martes en Argentina ya es miércoles en UTC: sigue siendo "mañana" el miércoles.
+    assert.equal(mananaEnArgentina(ar('2026-12-08T23:30:00')), '2026-12-09')
+  })
+
+  test('se puede hasta las 21 del día anterior', () => {
+    assert.equal(mananaAbierta(ar('2026-12-08T20:59:00')), true)
+    assert.equal(mananaAbierta(ar('2026-12-08T21:00:00')), false)
+    assert.equal(mananaAbierta(ar('2026-12-09T00:30:00')), true)
+  })
+
+  test('la semana desde un lunes, con cena viernes y sábado', () => {
+    const s = semanaDesde('2026-12-07')
+    assert.deepEqual(s.map((d) => d.date), [
+      '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13',
+    ])
+    assert.deepEqual(s.map((d) => d.meals.length), [1, 1, 1, 1, 2, 2, 1])
+    assert.equal(s[0].dayName, 'Lunes')
   })
 })

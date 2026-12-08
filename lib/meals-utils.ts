@@ -19,22 +19,46 @@ function toISODate(d: Date): string {
   return d.toISOString().split('T')[0]
 }
 
+/**
+ * Un día de la comida, con las comidas de siempre: almuerzo, y cena el viernes
+ * y el sábado. Lo que dice el horario de esa semana se aplica después
+ * (comidasSegunNoches).
+ */
+export function diaDeComida(fecha: string): WeekDay {
+  const dow = new Date(fecha + 'T12:00:00Z').getUTCDay()
+  const meals: MealType[] = dow === 5 || dow === 6 ? ['almuerzo', 'cena'] : ['almuerzo']
+  return { date: fecha, dayName: DAY_NAMES[dow], meals }
+}
+
+/** Los 7 días de la semana que empieza ese lunes. */
+export function semanaDesde(lunes: string): WeekDay[] {
+  const base = Date.parse(lunes + 'T12:00:00Z')
+  return Array.from({ length: 7 }, (_, i) => diaDeComida(toISODate(new Date(base + i * 86400000))))
+}
+
 export function getNextWeekDates(): WeekDay[] {
   const today = nowInBuenosAires()
   const day = today.getUTCDay()
   const daysUntilNextMonday = day === 0 ? 1 : 8 - day
-
-  const days: WeekDay[] = []
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(today)
-    d.setUTCDate(today.getUTCDate() + daysUntilNextMonday + i)
-    const dow = d.getUTCDay()
-    // Viernes y sábado tienen descanso de cena además del almuerzo.
-    const meals: MealType[] = dow === 5 || dow === 6 ? ['almuerzo', 'cena'] : ['almuerzo']
-    days.push({ date: toISODate(d), dayName: DAY_NAMES[dow], meals })
-  }
-  return days
+  const lunes = new Date(today)
+  lunes.setUTCDate(today.getUTCDate() + daysUntilNextMonday)
+  return semanaDesde(toISODate(lunes))
 }
+
+/** Mañana en Argentina, "2026-12-09". */
+export function mananaEnArgentina(ahora: number): string {
+  return toISODate(new Date(ahora - 3 * 60 * 60 * 1000 + 86400000))
+}
+
+/**
+ * Lo de mañana se anota o se cambia hasta hoy a las 21 (Enzo, 08/12: "que se
+ * puedan anotar de un día para el otro"), todos los días.
+ */
+export function mananaAbierta(ahora: number): boolean {
+  return new Date(ahora - 3 * 60 * 60 * 1000).getUTCHours() < CUTOFF_HOUR
+}
+
+export const MANANA_CUTOFF_LABEL = 'hasta las 21 del día anterior'
 
 export function getNextWeekStart(): string {
   return getNextWeekDates()[0].date

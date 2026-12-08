@@ -2,11 +2,19 @@
 // según el horario publicado de esa semana. La lógica está en lib/comida.ts.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { buscarPersona, primerDia, sumarDias, validarDatos, type DatosHorario } from '@/lib/horarios'
+import { buscarPersona, lunesDe, primerDia, sumarDias, validarDatos, type DatosHorario } from '@/lib/horarios'
 import { misNombresDeHorario } from '@/lib/horarios-datos'
 import { comidasSegunNoches, francosSegunHorario } from '@/lib/comida'
-import { leerComensal, type ComensalHoy } from '@/lib/comida-cocina'
-import { getNextWeekDates, type WeekDay } from '@/lib/meals-utils'
+import {
+  cuentaCocina,
+  cuentaDeHoy,
+  leerComensal,
+  leerPersonaCocina,
+  type ComensalHoy,
+  type CuentaComida,
+} from '@/lib/comida-cocina'
+import { desdeParaPedir } from '@/lib/fichadas'
+import { diaDeComida, getNextWeekDates, mananaEnArgentina, semanaDesde, type WeekDay } from '@/lib/meals-utils'
 
 /**
  * Los días de franco de una persona en la semana de la comida, si el horario
@@ -59,6 +67,30 @@ export async function traerComidaDeHoy(
 }
 
 /**
+ * Lo de hoy para la cocina, contado: con los que no se anotaron según el
+ * horario y las fichadas (RPC cocina_de_hoy, add_cocina_sin_anotarse.sql; Enzo,
+ * 08/12). Sin ese SQL, solo los anotados (comida_de_hoy). null si no hay ninguno
+ * de los dos.
+ */
+export async function traerCocinaDeHoy(
+  supabase: SupabaseClient,
+  ahora: number
+): Promise<{ almuerzo: CuentaComida; cena: CuentaComida | null; error: string | null } | null> {
+  const desde = desdeParaPedir(ahora)
+  const { data, error } = await supabase.rpc('cocina_de_hoy')
+  if (!error) {
+    const personas = ((data ?? []) as Record<string, unknown>[]).map(leerPersonaCocina)
+    return { ...cuentaCocina(personas, ahora, desde), error: null }
+  }
+  if (!(/cocina_de_hoy/i.test(error.message) && /does not exist|schema cache|could not find/i.test(error.message))) {
+    return { almuerzo: { platos: 0, porMenu: [], traen: 0, seFueron: 0 }, cena: null, error: error.message }
+  }
+  const viejo = await traerComidaDeHoy(supabase)
+  if (!viejo) return null
+  return { ...cuentaDeHoy(viejo.comensales, ahora, desde), error: viejo.error }
+}
+
+/**
  * Qué días de ese rango tienen servicio de noche según el horario de esa
  * semana, aunque todavía sea borrador (RPC noches_del_horario,
  * add_comida_noches_horario.sql; solo dice sí o no por día). Sin el SQL, o si
@@ -81,4 +113,26 @@ export async function semanaDeComida(supabase: SupabaseClient): Promise<WeekDay[
   const semana = getNextWeekDates()
   const noches = await nochesDelHorario(supabase, semana[0].date, semana[semana.length - 1].date)
   return comidasSegunNoches(semana, noches)
+}
+
+/**
+ * Mañana, para anotarse de un día para el otro (Enzo, 08/12), con la cena si
+ * el horario dice que hay noche. null si mañana ya es de la semana que viene
+ * (el domingo): esa se elige con el resto de la semana.
+ */
+export async function comidaDeManana(supabase: SupabaseClient, ahora: number): Promise<WeekDay | null> {
+  const manana = mananaEnArgentina(ahora)
+  if (getNextWeekDates().some((d) => d.date === manana)) return null
+  const noches = await nochesDelHorario(supabase, manana, manana)
+  return comidasSegunNoches([diaDeComida(manana)], noches)[0]
+}
+
+/** Si ese día es franco para esa persona, según el horario publicado de su semana. */
+export async function esFrancoSegunHorario(
+  supabase: SupabaseClient,
+  nombreCompleto: string,
+  fecha: string
+): Promise<boolean> {
+  const francos = await francosDeLaSemana(supabase, nombreCompleto, semanaDesde(lunesDe(fecha)))
+  return francos.has(fecha)
 }

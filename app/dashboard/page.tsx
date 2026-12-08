@@ -14,9 +14,8 @@ import { currentPeriod } from '@/lib/month-utils'
 import EmployeeOfMonthCard from '@/components/EmployeeOfMonthCard'
 import { armarCapacitaciones, vaEnInicio, type FilaRespuesta, type FilaResultadoCapacitacion } from '@/lib/capacitaciones'
 import { claveComida, comidasSegunNoches, comidasSinContestar } from '@/lib/comida'
-import { francosDeLaSemana, nochesDelHorario, traerComidaDeHoy } from '@/lib/comida-datos'
-import { cuentaDeHoy } from '@/lib/comida-cocina'
-import { desdeParaPedir, horaArgentina } from '@/lib/fichadas'
+import { francosDeLaSemana, nochesDelHorario, traerCocinaDeHoy } from '@/lib/comida-datos'
+import { horaArgentina } from '@/lib/fichadas'
 import TarjetaCocinaHoy from '@/components/TarjetaCocinaHoy'
 import { misPropinas } from '@/lib/propinas-datos'
 import TarjetaPropinaDiaria from '@/components/propinas/TarjetaPropinaDiaria'
@@ -138,7 +137,8 @@ export default async function DashboardPage() {
     // Las mesas personalizadas en las que le falta tildar lo suyo (Paz, Bruno, Nahue, Luciano).
     veEventos ? misMesasSinTildar(supabase) : Promise.resolve([]),
     // La cocina: cuántos comen hoy (Enzo, 04/12). Sin el SQL, no aparece.
-    profile.puesto === 'Cocina' ? traerComidaDeHoy(supabase) : Promise.resolve(null),
+    // Con los que no se anotaron, según el horario y las fichadas (Enzo, 08/12).
+    profile.puesto === 'Cocina' ? traerCocinaDeHoy(supabase, Date.now()) : Promise.resolve(null),
     // Qué días de la semana que viene tienen cena, según el horario (Enzo, 06/12).
     mealsOpen
       ? nochesDelHorario(supabase, semanaComida[0].date, semanaComida[semanaComida.length - 1].date)
@@ -147,8 +147,6 @@ export default async function DashboardPage() {
   const weekDays = comidasSegunNoches(semanaComida, nochesComida)
   const ahora = Date.now()
   const cocinaHoy = comidaDeHoy
-    ? { ...cuentaDeHoy(comidaDeHoy.comensales, ahora, desdeParaPedir(ahora)), error: comidaDeHoy.error }
-    : null
 
   // Tu progreso: las guías de tu puesto. Las capacitaciones para todo el
   // personal no son guías y no cuentan (tienen puestos = {todos}).
