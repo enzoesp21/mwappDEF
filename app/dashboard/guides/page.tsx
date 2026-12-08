@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { soloLaPrincipal } from '@/lib/prueba-datos'
 import PuestoCard from '@/components/PuestoCard'
 import GuiasEnPrueba from '@/components/GuiasEnPrueba'
 import type { GuideWithStatus } from '@/lib/types'
@@ -23,10 +24,10 @@ export default async function GuidesPage() {
 
   const miPuesto = buscarPuesto(profile.puesto as string)?.valor ?? null
 
-  // En período de prueba solo está la guía principal, hasta que un admin lo
-  // pase al equipo. Se arma acá mismo: mandarlo a la pantalla del puesto haría
+  // En período de prueba solo está la guía principal, hasta que la aprueba
+  // (Enzo, 06/12: después se le abren las de su puesto). Se arma acá mismo: mandarlo a la pantalla del puesto haría
   // un ida y vuelta, porque esa pantalla también lo devuelve para acá.
-  if (profile.experience === 'nuevo') {
+  if (await soloLaPrincipal(supabase, session.user.id, profile.experience as string | null)) {
     const { data: guia } = await supabase
       .from('guides')
       .select('*')

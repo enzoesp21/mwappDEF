@@ -2,6 +2,7 @@ import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
+import { soloLaPrincipal } from '@/lib/prueba-datos'
 import GuidePath, { type PathStep } from '@/components/GuidePath'
 import { buscarPuesto } from '@/lib/puestos'
 
@@ -30,11 +31,10 @@ export default async function PuestoGuidesPage({ params }: Props) {
 
   const miPuesto = buscarPuesto(profile.puesto as string)?.valor ?? null
   const esTuPuesto = miPuesto === info.valor
-  const enPrueba = profile.experience === 'nuevo'
-
   // En período de prueba no se entra a ningún recorrido, ni siquiera al del
-  // propio puesto: hasta pasar al equipo solo está la guía principal.
-  if (enPrueba) redirect('/dashboard/guides')
+  // propio puesto, hasta aprobar la guía principal (Enzo, 06/12).
+  if (await soloLaPrincipal(supabase, session.user.id, profile.experience as string | null))
+    redirect('/dashboard/guides')
 
   // Lo que ve este puesto lo decide guide_paths, que es lo que el admin arma.
   // No se filtra además por guides.puestos: si lo hiciera, una guía asignada

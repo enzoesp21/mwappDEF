@@ -400,3 +400,47 @@ export function hace(ms: number): string {
 export function horaArgentina(iso: string): string {
   return new Date(Date.parse(iso) + ARGENTINA).toISOString().slice(11, 16)
 }
+
+/**
+ * Completa los nombres que el reloj no tiene (Enzo, 07/12: en Fichadas salían
+ * 658, 659, 662 y 682 con el número, porque en CrossChex se enrolaron sin
+ * nombre). Si el número está asociado a alguien de la planilla, se usa cómo
+ * figura en Horarios ("Mateo Villani") o, si no, su nombre de la planilla.
+ * Lo que el reloj sí tiene no se toca.
+ */
+export function conNombresDePlanilla(
+  personas: PersonaFichero[],
+  alias: { userid: string; empleado_id: string | null }[],
+  empleados: { id: string; nombre: string; nombres_horario?: string[] | null }[]
+): PersonaFichero[] {
+  const porId = new Map(empleados.map((e) => [e.id, e]))
+  const sinNombre = (p: PersonaFichero) => !p.nombre?.trim() || p.nombre.trim() === p.userid
+  const nombreDe = (userid: string): string | null => {
+    const a = alias.find((x) => x.userid === userid && x.empleado_id)
+    const e = a ? porId.get(a.empleado_id as string) : undefined
+    if (!e) return null
+    const deHorario = (e.nombres_horario ?? []).find((n) => n.trim())
+    if (deHorario) return deHorario.trim()
+    return e.nombre
+      .toLowerCase()
+      .replace(/(^|\s)\S/g, (l) => l.toUpperCase())
+      .trim()
+  }
+
+  const lista = personas.map((p) => {
+    if (!sinNombre(p)) return p
+    const nombre = nombreDe(p.userid)
+    return nombre ? { ...p, nombre } : p
+  })
+  // Los números asociados que el reloj ni siquiera lista.
+  const yaEstan = new Set(lista.map((p) => p.userid))
+  for (const a of alias) {
+    if (yaEstan.has(a.userid)) continue
+    const nombre = nombreDe(a.userid)
+    if (nombre) {
+      lista.push({ userid: a.userid, nombre, sector: null })
+      yaEstan.add(a.userid)
+    }
+  }
+  return lista
+}

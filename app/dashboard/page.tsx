@@ -7,6 +7,7 @@ import { Utensils, ChevronRight, BookOpen, Banknote, TrendingUp, CalendarHeart, 
 import TarjetaCharla from '@/components/capacitacion/TarjetaCharla'
 import TarjetaGuiaInicio from '@/components/capacitacion/TarjetaGuiaInicio'
 import { guiasParaInicio } from '@/lib/guias-inicio'
+import { soloLaPrincipal } from '@/lib/prueba-datos'
 import { createClient } from '@/lib/supabase/server'
 import { getNextWeekDates, isSignupOpen, SIGNUP_CUTOFF_LABEL } from '@/lib/meals-utils'
 import { currentPeriod } from '@/lib/month-utils'
@@ -60,8 +61,10 @@ export default async function DashboardPage() {
   const veEventos = profile.ve_eventos === true && profile.status === 'approved'
   const hoy = hoyEnArgentina()
 
-  // En período de prueba solo cuenta la guía principal: es la única habilitada.
+  // En período de prueba solo cuenta la guía principal hasta que la aprueba;
+  // ahí se le abren las de su puesto (Enzo, 06/12). Sigue "a prueba" igual.
   const enPrueba = profile.experience === 'nuevo'
+  const guiasCerradas = await soloLaPrincipal(supabase, session.user.id, profile.experience)
   const consultaGuias = supabase
     .from('guides')
     .select('*')
@@ -91,7 +94,7 @@ export default async function DashboardPage() {
     comidaDeHoy,
     nochesComida,
   ] = await Promise.all([
-    (enPrueba ? consultaGuias.eq('is_primary', true) : consultaGuias)
+    (guiasCerradas ? consultaGuias.eq('is_primary', true) : consultaGuias)
       // La guía principal va siempre primera, sin importar cuándo se creó.
       .order('is_primary', { ascending: false })
       .order('created_at', { ascending: true }),

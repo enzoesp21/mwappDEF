@@ -2,7 +2,7 @@
 // de inicio de los encargados). La lógica está en lib/fichadas.ts.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { desdeParaPedir, type CierreAMano, type EstadoFichero, type Fichada, type PersonaFichero } from '@/lib/fichadas'
+import { conNombresDePlanilla, desdeParaPedir, type CierreAMano, type EstadoFichero, type Fichada, type PersonaFichero } from '@/lib/fichadas'
 import { hoyEnArgentina, lunesDe, sumarDias } from '@/lib/horarios'
 import type { SemanaConDatos } from '@/lib/fichadas-reporte'
 
@@ -72,7 +72,7 @@ export async function traerAdentroAhora(
 ): Promise<{ datos: DatosAdentro | null; error: string | null }> {
   const desde = desdeParaPedir(ahora)
   const lunes = lunesDe(hoyEnArgentina())
-  const [fichadasRes, personasRes, estadoRes, semanasRes, celdasRes, aliasRes] = await Promise.all([
+  const [fichadasRes, personasRes, estadoRes, semanasRes, celdasRes, aliasRes, empleadosRes] = await Promise.all([
     traerFichadas(supabase, desde, new Date(ahora).toISOString()),
     supabase.from('fichero_personas').select('userid, nombre, sector'),
     supabase.from('fichero_estado').select('ultima_conexion, ultima_fichada_crosschex, error').maybeSingle(),
@@ -88,16 +88,28 @@ export async function traerAdentroAhora(
       .in('origen', ['manual', 'papel', 'codigo'])
       .gte('updated_at', desde),
     supabase.from('planilla_reloj_alias').select('userid, empleado_id').eq('ignorar', false),
+    // Para los números que el reloj tiene sin nombre: el de la planilla.
+    supabase.from('planilla_empleados').select('id, nombre, nombres_horario'),
   ])
   const error =
-    fichadasRes.error ?? personasRes.error ?? estadoRes.error ?? semanasRes.error ?? celdasRes.error ?? aliasRes.error
+    fichadasRes.error ??
+    personasRes.error ??
+    estadoRes.error ??
+    semanasRes.error ??
+    celdasRes.error ??
+    aliasRes.error ??
+    empleadosRes.error
   if (error) return { datos: null, error: error.message }
   return {
     datos: {
       fichadas: fichadasRes.data ?? [],
       inicios: [desde],
       cierres: armarCierres(celdasRes.data ?? [], aliasRes.data ?? []),
-      personas: (personasRes.data ?? []) as PersonaFichero[],
+      personas: conNombresDePlanilla(
+        (personasRes.data ?? []) as PersonaFichero[],
+        aliasRes.data ?? [],
+        empleadosRes.data ?? []
+      ),
       estado: estadoRes.data as EstadoFichero | null,
       semanas: (semanasRes.data ?? []) as SemanaConDatos[],
     },

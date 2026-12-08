@@ -135,9 +135,15 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
 - `guide_paths` decide qué guías ve cada puesto y en qué orden. No se filtra además por
   `guides.puestos`. El admin lo edita en Guías → tarjeta del puesto.
 - Quien está en período de prueba (`profiles.experience = 'nuevo'`) solo ve y rinde la
-  guía principal, nada más, hasta que el admin lo pasa al equipo desde Usuarios. El freno
-  de verdad está en la base (`puede_usar_examen`, dentro de `get_exam_questions` y
-  `submit_exam`); las pantallas además esconden el resto y redirigen a `/dashboard/guides`.
+  guía principal **hasta que la aprueba**.
+  - Al aprobarla se le abren solas las de su puesto (Enzo, 06/12, por Jazmín; antes tenía que
+    pasarlo un admin).
+  - Sigue "a prueba", con el cartel de faltas graves, hasta que el admin lo pasa al equipo desde
+    Usuarios.
+  - El freno de verdad está en la base (`puede_usar_guia`, `fix_prueba_guias_al_aprobar.sql`,
+    dentro de `get_exam_questions` y `submit_exam`).
+  - Las pantallas preguntan `soloLaPrincipal` (`lib/prueba-datos.ts`), esconden el resto y
+    redirigen a `/dashboard/guides`.
   Ojo con los redirects: la lista de guías NO puede mandar a la pantalla del puesto,
   porque esa lo devuelve a la lista y queda un bucle.
 - La guía principal (`guides.is_primary`) va primera en todos los recorridos.
@@ -630,6 +636,11 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
   distintos no se vincula; con el mismo nombre exacto (Bruno Molina está dos veces) se
   vinculan los dos. Quien está en dos sectores va al que tiene turno ese día. Los que no se
   encuentran van a "Sin sector en Horarios".
+- **Nombres que el reloj no tiene** (Enzo, 07/12: 658, 659, 662 y 682 salían con el número, porque
+  se enrolaron en CrossChex sin nombre): Ahora y Fichadas los completan con `conNombresDePlanilla`
+  (`lib/fichadas.ts`, con pruebas). Usan el número asociado en Fichadas → Reloj y toman el nombre de
+  Horarios de esa persona, o si no, el de la planilla. Un número sin asociar sigue saliendo con el
+  número: se asocia en Reloj.
 - Tocando un nombre (adentro, se fueron, vinieron, reporte del día) aparece "Entrada según
   horario": la celda de la planilla de esa semana para ese día, leída con `horarioDelTurno`
   ("8 A 16.30" -> 08:00). Solo la semana de ese día (`celdaDe`), nunca otra.

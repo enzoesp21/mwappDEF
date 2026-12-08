@@ -31,11 +31,11 @@ export default function GuiasEnPrueba({ principal }: Props) {
         </div>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-brand-text">
-            Las demás guías se habilitan más adelante
+            Las demás guías se abren al aprobar esta
           </p>
           <p className="text-xs text-brand-muted leading-relaxed mt-0.5">
-            Mientras estás en período de prueba, lo único que tenés que estudiar es esta. Cuando
-            pases a formar parte del equipo, se abren las guías de tu puesto.
+            Mientras estás en período de prueba, empezá por esta. Cuando apruebes su examen, se
+            abren las guías de tu puesto.
           </p>
         </div>
       </div>

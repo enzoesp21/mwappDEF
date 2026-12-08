@@ -2,6 +2,7 @@ import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, CheckCircle, ClipboardList } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
+import { soloLaPrincipal } from '@/lib/prueba-datos'
 import GuideReader from '@/components/GuideReader'
 import GuideCover from '@/components/GuideCover'
 import { cn } from '@/lib/utils'
@@ -32,9 +33,10 @@ export default async function GuidePage({ params }: Props) {
   // perfil (Enzo, 06/11).
   if (guide.para_todos === true) redirect('/dashboard')
 
-  // En período de prueba solo se lee la guía principal, ni pegando la dirección.
-  // El examen lo frena además la base (puede_usar_examen).
-  if (!guide.is_primary && yo?.experience === 'nuevo') redirect('/dashboard/guides')
+  // En período de prueba solo se lee la guía principal hasta aprobarla, ni
+  // pegando la dirección. El examen lo frena además la base (puede_usar_examen).
+  if (!guide.is_primary && (await soloLaPrincipal(supabase, session.user.id, yo?.experience as string | null)))
+    redirect('/dashboard/guides')
 
   let hasPassed = false
   let isPending = false

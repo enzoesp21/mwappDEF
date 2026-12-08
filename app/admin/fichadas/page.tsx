@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { desdeParaPedir, type EstadoFichero, type Fichada, type PersonaFichero } from '@/lib/fichadas'
+import { conNombresDePlanilla, desdeParaPedir, type EstadoFichero, type Fichada, type PersonaFichero } from '@/lib/fichadas'
 import { armarCierres, traerFichadas } from '@/lib/fichadas-datos'
 import { lunesDe, sumarDias } from '@/lib/horarios'
 import type { SemanaConDatos } from '@/lib/fichadas-reporte'
@@ -43,7 +43,8 @@ export default async function FichadasPage({ searchParams }: { searchParams: { m
   const semanasDesde = sumarDias(lunesDe(`${mes}-01`), -7)
   const semanasHasta = lunesDe(hoy)
 
-  const [mesRes, recientesRes, personasRes, estadoRes, semanasRes, primeraRes, celdasRes, aliasRes] = await Promise.all([
+  const [mesRes, recientesRes, personasRes, estadoRes, semanasRes, primeraRes, celdasRes, aliasRes, empleadosRes] =
+    await Promise.all([
     traerFichadas(supabase, desdeMes, hastaMes),
     esteMes ? Promise.resolve({ data: [] as Fichada[], error: null }) : traerFichadas(supabase, desdeAhora, new Date(ahora).toISOString()),
     supabase.from('fichero_personas').select('userid, nombre, sector'),
@@ -63,6 +64,8 @@ export default async function FichadasPage({ searchParams }: { searchParams: { m
       .in('origen', ['manual', 'papel', 'codigo'])
       .gte('updated_at', desdeAhora),
     supabase.from('planilla_reloj_alias').select('userid, empleado_id').eq('ignorar', false),
+    // Para los números que el reloj tiene sin nombre: el de la planilla.
+    supabase.from('planilla_empleados').select('id, nombre, nombres_horario'),
   ])
 
   const error =
@@ -73,7 +76,8 @@ export default async function FichadasPage({ searchParams }: { searchParams: { m
     semanasRes.error ??
     primeraRes.error ??
     celdasRes.error ??
-    aliasRes.error
+    aliasRes.error ??
+    empleadosRes.error
   if (error) {
     return (
       <div className="max-w-3xl space-y-5 animate-fade-in">
@@ -105,7 +109,11 @@ export default async function FichadasPage({ searchParams }: { searchParams: { m
       fichadas={Array.from(porLogid.values())}
       inicios={inicios}
       cierres={cierres}
-      personas={(personasRes.data ?? []) as PersonaFichero[]}
+      personas={conNombresDePlanilla(
+        (personasRes.data ?? []) as PersonaFichero[],
+        aliasRes.data ?? [],
+        empleadosRes.data ?? []
+      )}
       estado={estadoRes.data as EstadoFichero | null}
       semanas={(semanasRes.data ?? []) as SemanaConDatos[]}
       ahora={ahora}
