@@ -454,6 +454,8 @@ que Enzo corre a mano en Supabase → SQL Editor. Reglas para esos archivos:
   - Cena sin anotarse: hace noche según el horario.
   - Van como "Sin anotarse" y se suman al número grande.
   - Sin ese SQL, `traerCocinaDeHoy` usa `comida_de_hoy` (solo anotados).
+  - Los encargados ven la misma tarjeta arriba de todo en `/admin/comida`, que en el menú se llama
+    "Cocina" (Enzo, 20/12).
 - "Te faltan elegir N comidas" en Inicio cuenta solo las que no contestó ni son franco
   (`comidasSinContestar`, `lib/comida.ts`, con pruebas). Guardar revalida Inicio.
 

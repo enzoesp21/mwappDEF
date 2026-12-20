@@ -41,7 +41,7 @@ const NAV_ITEMS = [
   { label: 'Eventos', href: '/admin/eventos', icon: CalendarHeart, exact: false },
   { label: 'Propinas', href: '/admin/propinas', icon: Banknote, exact: false },
   { label: 'Progresión', href: '/admin/progresion', icon: TrendingUp, exact: false },
-  { label: 'Comida', href: '/admin/comida', icon: Utensils, exact: false },
+  { label: 'Cocina', href: '/admin/comida', icon: Utensils, exact: false },
 ]
 
 interface AdminNavProps {

@@ -2,7 +2,9 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { Utensils, Leaf, Sprout, Wheat, ShoppingBag } from 'lucide-react'
 import { formatWeekLabel } from '@/lib/meals-utils'
-import { semanaDeComida } from '@/lib/comida-datos'
+import { semanaDeComida, traerCocinaDeHoy } from '@/lib/comida-datos'
+import { horaArgentina } from '@/lib/fichadas'
+import TarjetaCocinaHoy from '@/components/TarjetaCocinaHoy'
 import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
@@ -38,7 +40,9 @@ export default async function AdminComidaPage() {
   if (profile?.role !== 'admin') redirect('/dashboard')
 
   // La cena, los días que el horario de esa semana dice que hay noche (Enzo, 06/12).
-  const weekDays = await semanaDeComida(supabase)
+  // Arriba, lo mismo que ve la cocina: cuántos comen hoy, anotados o no (Enzo, 20/12).
+  const ahora = Date.now()
+  const [weekDays, cocinaHoy] = await Promise.all([semanaDeComida(supabase), traerCocinaDeHoy(supabase, ahora)])
   const weekStart = weekDays[0].date
   const weekEnd = weekDays[weekDays.length - 1].date
   const weekLabel = formatWeekLabel(weekStart)
@@ -85,6 +89,15 @@ export default async function AdminComidaPage() {
           Semana del {weekLabel} · {total} inscripción{total !== 1 ? 'es' : ''}
         </p>
       </div>
+
+      {cocinaHoy && (
+        <TarjetaCocinaHoy
+          almuerzo={cocinaHoy.almuerzo}
+          cena={cocinaHoy.cena}
+          error={cocinaHoy.error}
+          hora={horaArgentina(new Date(ahora).toISOString())}
+        />
+      )}
 
       {weekDays.map((day) => {
         const daySignups = signups.filter((s) => s.meal_date === day.date)
